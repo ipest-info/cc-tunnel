@@ -11,6 +11,40 @@ import {
 import type { AccountState, Workspace, WorkspaceNetwork } from '@cc-tunnel/protocol';
 import { localeOf, useT } from './i18n.ts';
 
+// Use the same redacted images as the offline guide. Server-only builds omit the
+// desktop toolkit, so the instructions must also work without these assets.
+const loginImages = import.meta.glob<string>(
+  '../../../deploy/enterprise/client-guides/roxy/images/login-*.png',
+  { eager: true, query: '?url', import: 'default' },
+);
+
+function TerminalLoginGuide() {
+  const t = useT();
+  const steps = [
+    ['method', t('account:setup.loginMethod')],
+    ['url', t('account:setup.loginUrl')],
+    ['code', t('account:setup.loginCode')],
+    ['paste', t('account:setup.loginPaste')],
+  ];
+  return (
+    <details className="terminal-login-guide">
+      <summary>{t('account:setup.loginGuide')}</summary>
+      {steps.map(([name, text], index) => {
+        const src =
+          loginImages[`../../../deploy/enterprise/client-guides/roxy/images/login-${name}.png`];
+        return (
+          <figure key={name}>
+            <figcaption>
+              {index + 1}. {text}
+            </figcaption>
+            {src && <img src={src} alt={text} loading="lazy" />}
+          </figure>
+        );
+      })}
+    </details>
+  );
+}
+
 type LocalRoxy = NonNullable<Window['desktop']>['roxyLocal'];
 
 // The employee selects the port and any existing profile. New profiles use the workspace
@@ -386,6 +420,7 @@ export function WorkspaceSetup({
                   {t('account:setup.openTerminal')}
                 </button>
               )}
+              <TerminalLoginGuide />
               <details>
                 <summary>{t('account:setup.verify')}</summary>
                 <p>{t('account:setup.finish')}</p>

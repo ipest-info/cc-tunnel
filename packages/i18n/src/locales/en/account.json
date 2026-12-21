@@ -13,11 +13,11 @@
     "openRoxy": "Open RoxyBrowser",
     "roxyFailed": "Could not open RoxyBrowser from its default location. Start it manually.",
     "signIn": "4 · Sign in from the official terminal",
-    "instructions": "Open the official terminal and follow its prompt or enter /login. Paste the new link in the same open RoxyBrowser profile. Verify your account and organization before authorizing. Enter any code only in the original terminal, then click Check again.",
+    "instructions": "Open the official terminal and follow the prompt or enter /login in Claude Code. For a subscription, choose option 1. Press c and open the URL in the same RoxyBrowser profile. If a code appears, click Copy code, paste it into the original terminal and press Enter.",
     "openTerminal": "Open official terminal",
     "terminalFailed": "Could not open the terminal. Run cctun locally and check the service address.",
-    "verify": "Return to the original terminal",
-    "finish": "If prompted, enter the one-time code only in the original terminal. After sign-in, check the status and send a message to verify model access.",
+    "verify": "Return to the desktop app and click Check again to verify sign-in",
+    "finish": "After the terminal confirms success, click Check again below and verify the signed-in organization. Send a test message to check access. Never share the URL or code.",
     "unknown": "Status unknown",
     "pending": "Waiting for sign-in",
     "signedIn": "Signed in to the terminal · {{name}}",
@@ -78,7 +78,12 @@
     "createDetail": "Local port {{port}} · Team ID {{workspaceId}}\\nProfile {{windowName}} · Existing proxy {{alias}}\\nCheck ownership. Test the proxy before opening the profile manually.",
     "noAlias": "No assigned proxy name. Ask your administrator to check the team proxy.",
     "loginFirst": "2 · In RoxyBrowser, find your profile, test the proxy and verify its exit. Open the profile, visit https://claude.ai/login and sign in to your own Claude account. Leave it open and return here.",
-    "continue": "3 · Return here and test workspace connectivity"
+    "continue": "3 · Return here and test workspace connectivity",
+    "loginGuide": "Screenshots: choose a login method, copy the URL and enter the code",
+    "loginMethod": "At Select login method, select 1. Claude account with subscription and press Enter.",
+    "loginUrl": "At c to copy, press lowercase c to copy the entire URL. Paste it into the address bar of the same RoxyBrowser profile and press Enter. Do not copy the example.",
+    "loginCode": "Verify the account and organization, then authorize. On the Authentication code page, click Copy code to copy the one-time code, not the URL.",
+    "loginPaste": "Return to the original cctun terminal. Paste the code after > under Paste code here if prompted and press Enter. Skip if already signed in."
   },
   "readFailed": "Couldn’t read.",
   "usage": {

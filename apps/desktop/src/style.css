@@ -6000,6 +6000,18 @@ dialog:has(.cctun-dialog) {
   cursor: pointer;
   color: var(--accent-strong);
 }
+.terminal-login-guide figure {
+  margin: 14px 0;
+  line-height: 1.6;
+}
+.terminal-login-guide img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-top: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+}
 .workspace-local[open] {
   background: var(--surface-2);
   padding: 12px;

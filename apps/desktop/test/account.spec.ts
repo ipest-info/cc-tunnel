@@ -294,6 +294,18 @@ test('employee preview separates network, profile and authorization without real
   await expect(button('打开官方终端')).toBeDisabled();
   await setup.getByRole('checkbox').check();
   await button('打开官方终端').click();
+  const guide = setup.locator('.terminal-login-guide');
+  await guide.locator('summary').click();
+  await expect(guide.locator('img')).toHaveCount(4);
+  await guide
+    .locator('img')
+    .evaluateAll((images) =>
+      Promise.all(images.map((image) => (image as HTMLImageElement).decode())),
+    );
+  await expect(guide).toContainText(
+    /Claude account with subscription.*c to copy.*Copy code.*Paste code here if prompted/,
+  );
+  await expect(setup.getByText('回到桌面端，点击「重新检查」确认登录')).toBeVisible();
   await expect(setup).toContainText('等待本人登录');
   await button('重新检查').click();
   await expect(setup).toContainText('终端已登录 · 示例团队');

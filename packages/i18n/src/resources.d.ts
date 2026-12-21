@@ -17,11 +17,11 @@ export type Resources = {
       openRoxy: '打开 RoxyBrowser';
       roxyFailed: '无法从默认位置打开 RoxyBrowser，请手动启动。';
       signIn: '4 · 在官方终端发起登录';
-      instructions: '点击「打开官方终端」，按提示操作或输入 /login。把刚生成的链接粘贴到仍然打开的同一 RoxyBrowser 窗口，核对账号与组织后授权。如需验证码，只填回原终端。完成后点击「重新检查」。';
+      instructions: '点击「打开官方终端」，在 Claude Code 中按提示登录或输入 /login。订阅账号选第 1 项。按 c 复制 URL，在刚才的 RoxyBrowser 窗口打开。若出现授权码，点 Copy code，回原终端粘贴并按 Enter。';
       openTerminal: '打开官方终端';
       terminalFailed: '打开失败，请在本机运行 cctun 并核对服务地址。';
-      verify: '返回原终端确认';
-      finish: '如需填写一次性代码，只在原终端输入。看到登录成功后检查状态，再发送一条消息验证模型是否可用。';
+      verify: '回到桌面端，点击「重新检查」确认登录';
+      finish: '原终端提示成功后，点击下方「重新检查」。确认显示「终端已登录」且组织正确，再发送一条消息验证模型是否可用。不要分享授权链接或授权码。';
       unknown: '状态待核实';
       pending: '等待本人登录';
       signedIn: '终端已登录 · {{name}}';
@@ -83,6 +83,11 @@ export type Resources = {
       noAlias: '未分配代理名称，无法自动创建。请管理员核对团队代理。';
       loginFirst: '2 · 在 RoxyBrowser 找到本人窗口，测试代理并核对出口。通过后打开窗口，访问 https://claude.ai/login，登录自己的 Claude 账号。不要关闭窗口，回到这里继续。';
       continue: '3 · 回到客户端，测试工作空间出网';
+      loginGuide: '查看图解：选择登录方式、复制 URL、回填 code';
+      loginMethod: '在 Select login method 选择第 1 项 Claude account with subscription，按 Enter。';
+      loginUrl: '看到 c to copy 时按小写 c，复制完整 URL。切回同一个 RoxyBrowser 窗口，粘贴到地址栏并回车。不要复制图中示例。';
+      loginCode: '核对账号和组织后授权。在 Authentication code 页面点 Copy code，复制一次性授权码，不是网址。';
+      loginPaste: '回到刚才的 cctun 终端，在 Paste code here if prompted 下方的 > 后粘贴授权码并按 Enter。已自动登录成功则跳过。';
     };
     readFailed: '读取失败。';
     usage: {
@@ -5487,6 +5492,11 @@ export type Messages = {
   'account:setup.noAlias': Record<string, never>;
   'account:setup.loginFirst': Record<string, never>;
   'account:setup.continue': Record<string, never>;
+  'account:setup.loginGuide': Record<string, never>;
+  'account:setup.loginMethod': Record<string, never>;
+  'account:setup.loginUrl': Record<string, never>;
+  'account:setup.loginCode': Record<string, never>;
+  'account:setup.loginPaste': Record<string, never>;
   'account:readFailed': Record<string, never>;
   'account:usage.title': Record<string, never>;
   'account:usage.back': Record<string, never>;
