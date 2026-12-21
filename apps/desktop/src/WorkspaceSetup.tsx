@@ -48,7 +48,7 @@ function TerminalLoginGuide() {
 type LocalRoxy = NonNullable<Window['desktop']>['roxyLocal'];
 
 // The employee selects the port and any existing profile. New profiles use the workspace
-// alias only after native confirmation. Roxy credentials never go to the workspace.
+// proxy only after native confirmation. Roxy credentials never go to the workspace.
 function RoxyLocal({
   run,
   reset,
@@ -97,7 +97,6 @@ function RoxyLocal({
                 token,
                 port: Number(port),
                 id: workspace.id,
-                alias: workspace.browserProxy ?? '',
                 workspaceId: team,
               }
             : action === 'open'
@@ -111,7 +110,7 @@ function RoxyLocal({
       setPending(false);
     }
   }
-  const creatable = !!workspace.browserProxy && workspace.network === 'proxy';
+  const creatable = workspace.network === 'proxy';
   return (
     <div className="roxy-create">
       <p>{t('account:setup.copyKey')}</p>
@@ -148,12 +147,11 @@ function RoxyLocal({
           <span>
             {t('account:setup.target', {
               name: `CCTUN-${workspace.id}`,
-              alias: workspace.browserProxy!,
             })}
           </span>
         </div>
       ) : (
-        <p>{t('account:setup.noAlias')}</p>
+        <p>{t('account:setup.browserDirect')}</p>
       )}
       <p role="status">
         {pending ? t('account:setup.waiting') : result ? t(`account:setup.roxy.${result}`) : null}
@@ -320,11 +318,9 @@ export function WorkspaceSetup({
               {t('account:setup.prepare')}
             </strong>
             <p>
-              {workspace.browserProxy
-                ? t('account:setup.alias', { alias: workspace.browserProxy })
-                : workspace.network === 'proxy'
-                  ? t('account:setup.proxy')
-                  : t('account:setup.browserDirect')}
+              {workspace.network === 'proxy'
+                ? t('account:setup.profileProxy')
+                : t('account:setup.browserDirect')}
             </p>
             {launch && (
               <button

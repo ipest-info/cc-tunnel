@@ -897,6 +897,7 @@ handle('workspace:roxy', async () => {
 });
 handle('workspace:roxy-local', async (event, input) => {
   const { roxyAction } = require('./roxy.cjs');
+  const connection = bridge;
   return roxyAction(
     input,
     async (target) => {
@@ -927,7 +928,12 @@ handle('workspace:roxy-local', async (event, input) => {
             '../../../deploy/enterprise/client-guides/roxy/shared/roxy-api-runner.mjs',
           );
       const { createDesktopProfile } = await import(pathToFileURL(runner).href);
-      return createDesktopProfile(request, confirm);
+      if (event.sender !== mainWindow?.webContents || !connection) return 'proxy';
+      return createDesktopProfile(request, confirm, async (id) => {
+        if (bridge !== connection) return;
+        const proxy = await connection.workspaceProxy(id);
+        if (bridge === connection && event.sender === mainWindow?.webContents) return proxy;
+      });
     },
   );
 });

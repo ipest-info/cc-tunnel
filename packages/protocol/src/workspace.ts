@@ -15,6 +15,16 @@ export const workspaceSchema = z
   .strict();
 export type Workspace = z.infer<typeof workspaceSchema>;
 
+// Sensitive: native bridge only, never part of Workspace, ready or a broadcast.
+export const workspaceProxySchema = z.strictObject({
+  proxy: z
+    .string()
+    .max(280)
+    .regex(/^https?:\/\/[a-zA-Z0-9.-]+:[0-9]{1,5}$/),
+  username: z.string().min(1).max(256),
+  password: z.string().min(1).max(1024),
+});
+
 export const workspaceNetworkSchema = z.discriminatedUnion('status', [
   z.strictObject({
     status: z.literal('reachable'),

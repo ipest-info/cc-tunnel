@@ -83,7 +83,6 @@ test('profile creation uses the same local port and key validation before dispat
     token: 'test-only',
     workspaceId: '',
     id: 'alice',
-    alias: 'Office A',
   };
   const confirm = () => true;
   let count = 0;

@@ -80,7 +80,7 @@ function EmployeeDemo() {
           workspace={
             api
               ? { id: 'bob', mode: 'api-key', network: 'direct' }
-              : { id: 'alice', mode: 'terminal', network: 'proxy', browserProxy: 'Office A' }
+              : { id: 'alice', mode: 'terminal', network: 'proxy' }
           }
           account={{
             loggedIn: signed,
@@ -100,7 +100,7 @@ function EmployeeDemo() {
           }
           launch={async () =>
             setNotice(
-              '模拟打开 RoxyBrowser。请选择本人的窗口，选择 Office A 并测试代理，随后勾选浏览器网络确认。',
+              '模拟打开 RoxyBrowser。请选择本人的窗口，测试工作空间代理，随后勾选浏览器网络确认。',
             )
           }
           roxy={async (input) =>

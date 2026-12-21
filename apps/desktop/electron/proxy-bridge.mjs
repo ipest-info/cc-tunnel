@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
@@ -254,6 +254,8 @@ export async function openProxyBridge(
   let pair;
   // Kept for the installer download, which uses the same secret and certificate check as the connection.
   let token = '';
+  let terminalWorkspace;
+  let proxyRequest;
   let release;
   let webUrl = null;
   let closed = false;
@@ -401,6 +403,7 @@ export async function openProxyBridge(
       try {
         const message = JSON.parse(raw.toString('utf8'));
         if (
+          message.type?.startsWith('workspace.roxy.') ||
           message.type?.startsWith('tunnel.') ||
           message.type?.startsWith('mcp.') ||
           message.type === 'bg.offer' ||
@@ -441,6 +444,22 @@ export async function openProxyBridge(
         message = serverMessageSchema.parse(JSON.parse(raw.toString('utf8')));
       } catch {
         fail(phrase('desktop:bridge.badServiceMessage'));
+        return;
+      }
+      if (message.type === 'ready') {
+        const workspace = message.workspace;
+        terminalWorkspace =
+          message.workspaceRoxy && workspace?.mode === 'terminal' && workspace.network === 'proxy'
+            ? workspace.id
+            : undefined;
+      }
+      // Never forward the secret to the renderer, including late or unsolicited replies.
+      if (message.type === 'workspace.roxy.proxy') {
+        if (proxyRequest?.id === message.requestId && !closed) proxyRequest.result = message.result;
+        return;
+      }
+      if (message.type === 'response' && proxyRequest?.id === message.requestId) {
+        proxyRequest.finish(message.ok ? proxyRequest.result : undefined);
         return;
       }
       if (message.type === 'web.settings.state')
@@ -619,6 +638,7 @@ export async function openProxyBridge(
     if (closing) return closing;
     if (pair && !notify) log('Connection closed from this client.');
     closed = true;
+    proxyRequest?.finish();
     closing = (async () => {
       pair?.controller.abort();
       pair?.local.close();
@@ -781,6 +801,30 @@ export async function openProxyBridge(
     url: `ws://127.0.0.1:${server.address().port}/bridge/${nonce}`,
     close,
     downloadInstaller,
+    // Only a confirmed native action may request the proxy from this live desktop session.
+    async workspaceProxy(id) {
+      if (
+        !binaries.desktop ||
+        closed ||
+        leaving ||
+        proxyRequest ||
+        !id ||
+        id !== terminalWorkspace ||
+        pair?.remote.readyState !== WebSocket.OPEN
+      )
+        return;
+      return new Promise((resolve) => {
+        const requestId = randomUUID();
+        const finish = (value) => {
+          clearTimeout(timer);
+          proxyRequest = undefined;
+          resolve(closed || leaving ? undefined : value);
+        };
+        const timer = setTimeout(() => finish(), 10000);
+        proxyRequest = { id: requestId, finish };
+        pair.remote.send(JSON.stringify({ type: 'workspace.roxy.get', requestId }));
+      });
+    },
     openFiles,
     webUrl: () => (closed ? null : webUrl),
     // The installer the service last announced, if any.

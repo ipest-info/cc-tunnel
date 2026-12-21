@@ -236,7 +236,8 @@ for (const mode of ['terminal', 'api-key'] as const) {
     await expect(page.getByRole('button', { name: '普通登录' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Setup token 登录' })).toHaveCount(0);
     if (mode === 'terminal') {
-      await expect(setup).toContainText('Office A');
+      await expect(setup).toContainText('使用当前工作空间的代理');
+      await expect(setup).not.toContainText('Office A');
       expect(requests).not.toContain('workspace.check');
       await setup.getByRole('button', { name: '测试出网' }).click();
       await expect(setup).toContainText('证书验证失败');
@@ -268,7 +269,8 @@ test('employee preview separates network, profile and authorization without real
 }) => {
   await page.goto('/workspace-demo.html');
   const setup = page.getByRole('region', { name: '工作空间设置' });
-  await expect(setup).toContainText('Office A');
+  await expect(setup).toContainText('使用当前工作空间的代理');
+  await expect(setup).not.toContainText('Office A');
   await page.screenshot({ path: resolve(screenshots, 'workspace-onboarding.png'), fullPage: true });
   const button = (name: string) => setup.getByRole('button', { name, exact: true });
   await page.getByLabel('模拟网络场景').selectOption('auth');

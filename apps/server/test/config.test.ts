@@ -99,13 +99,19 @@ test('workspace configuration requires native mode and only publishes network la
     id: 'alice',
     mode: 'terminal',
     network: 'proxy',
-    browserProxy: 'Office A',
   });
   assert.equal(options.updates, undefined);
   assert.equal(options.managedWeb, false);
   // The gateway's workspaces keep their Web entry on, though the service's variables are cleared once read.
   const gateway = { ...env, PROXY_MANAGED_WEB: '1' };
   assert.equal(environmentConfig(gateway, '/state').options.managedWeb, true);
+  assert.equal(environmentConfig(gateway, '/state').options.roxy, undefined);
+  const managed = { ...gateway, HTTPS_PROXY: 'http://egress-only:3128' };
+  assert.ok(environmentConfig(managed, '/state').options.roxy);
+  assert.equal(
+    environmentConfig({ ...managed, PROXY_WORKSPACE_MODE: 'api-key' }, '/state').options.roxy,
+    undefined,
+  );
   clearServiceVariables(gateway);
   assert.equal(gateway.PROXY_MANAGED_WEB, undefined);
   assert.equal(

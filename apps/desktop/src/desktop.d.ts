@@ -103,7 +103,6 @@ declare global {
               action: 'create';
               workspaceId: string;
               id: string;
-              alias: string;
             }
           | { port: number; token: string; action: 'health' }
           | { port: number; token: string; action: 'open'; workspaceId: string; dirId: string },

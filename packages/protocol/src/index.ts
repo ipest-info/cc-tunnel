@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { workspaceSchema, workspaceNetworkSchema } from './workspace.ts';
+import { workspaceSchema, workspaceNetworkSchema, workspaceProxySchema } from './workspace.ts';
 export * from './workspace.ts';
 import { webCommandSchemas, webSettingsStateSchema, webTotpSetupSchema } from './web.ts';
 import { webCertificateStateSchema } from './web-certificate.ts';
@@ -851,6 +851,7 @@ export const commandSchema = z.discriminatedUnion('type', [
     })
     .strict(),
   z.strictObject({ type: z.literal('workspace.check'), ...request }),
+  z.strictObject({ type: z.literal('workspace.roxy.get'), ...request }),
   z.object({ type: z.literal('account.status'), ...request }).strict(),
   z
     .object({
@@ -1483,6 +1484,7 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('ready'),
     workspace: workspaceSchema.optional(),
     workspaceCheck: z.literal(true).optional(),
+    workspaceRoxy: z.literal(true).optional(),
     protocolVersion: z.literal(PROTOCOL_VERSION),
     connectionId: id,
     adapter: z.enum(['simulation', 'claude-code']),
@@ -1545,6 +1547,11 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
     sessionId: id,
     runId: id,
     payload: eventPayloadSchema,
+  }),
+  z.strictObject({
+    type: z.literal('workspace.roxy.proxy'),
+    requestId: id,
+    result: workspaceProxySchema,
   }),
   z.strictObject({
     type: z.literal('workspace.network'),

@@ -2141,6 +2141,7 @@ for (const mode of ['terminal', 'api-key'] as const) {
     assert.ok(ready.type === 'ready');
     assert.deepEqual(ready.workspace, workspace);
     assert.equal(ready.workspaceCheck, true);
+    assert.equal(ready.workspaceRoxy, undefined);
     const checked = await client.request({ type: 'workspace.check' });
     const report = await client.wait((m) => m.type === 'workspace.network');
     assert.ok(checked.type === 'response' && checked.ok && report.type === 'workspace.network');
@@ -2151,6 +2152,7 @@ for (const mode of ['terminal', 'api-key'] as const) {
       assert.ok(response.type === 'response');
       assert.equal(response.code, code);
     };
+    await denied({ type: 'workspace.roxy.get' }, 'workspace_unavailable');
     for (const command of [
       { type: 'account.logout' },
       { type: 'account.use', use: 'subscription' },

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { workspaceSchema } from '@cc-tunnel/protocol';
+import { roxyExchange } from './workspace-roxy.ts';
 import type { ServerOptions } from './server.ts';
 
 function port(value: string | undefined, fallback: number, name: string) {
@@ -50,11 +51,16 @@ export function environmentConfig(env: NodeJS.ProcessEnv, defaultDataDir: string
         id: env.PROXY_WORKSPACE_ID,
         mode: env.PROXY_WORKSPACE_MODE,
         network: 'proxy',
-        browserProxy: env.PROXY_BROWSER_ALIAS || undefined,
       })
     : undefined;
   const options: ServerOptions = {
     workspace,
+    ...(workspace?.mode === 'terminal' &&
+    reverseProxy &&
+    env.PROXY_MANAGED_WEB === '1' &&
+    env.HTTPS_PROXY === 'http://egress-only:3128'
+      ? { roxy: roxyExchange() }
+      : {}),
     // Read here, with the other settings: the service's variables are cleared before the server is made.
     managedWeb: !!workspace && reverseProxy && env.PROXY_MANAGED_WEB === '1',
     token: env.PROXY_TOKEN ?? '',

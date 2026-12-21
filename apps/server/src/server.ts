@@ -1,3 +1,4 @@
+import type { roxyExchange } from './workspace-roxy.ts';
 import { workspaceProbe } from './workspace-network.ts';
 import { randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { createReadStream, mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -316,6 +317,7 @@ type Login = { process: NativeLogin; owner: Peer; url?: string };
 type CommandOf<T extends Command['type']> = Extract<Command, { type: T }>;
 export type ServerOptions = {
   workspace?: Workspace;
+  roxy?: ReturnType<typeof roxyExchange>;
   workspaceProbe?: ReturnType<typeof workspaceProbe>;
   token: string;
   dataDir: string;
@@ -568,6 +570,12 @@ export function createProxyServer(options: ServerOptions) {
     if (request.method === 'GET' && request.url === '/health') {
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify({ status: 'ok', protocolVersion: PROTOCOL_VERSION, adapter }));
+    } else if (request.url === '/internal/roxy-ticket') {
+      // This callback only consumes a live relay challenge. Never serve proxy data over HTTP.
+      const ticket = request.headers['x-cctun-ticket'];
+      const valid =
+        request.method === 'GET' && typeof ticket === 'string' && options.roxy?.redeem(ticket);
+      response.writeHead(valid ? 204 : 403, { 'Cache-Control': 'no-store' }).end();
     } else if (request.method === 'GET' && request.url === '/client/installer') {
       // The same secret as the WebSocket: only a signed-in client can fetch the installer.
       const release = releases.current;
@@ -2363,6 +2371,21 @@ export function createProxyServer(options: ServerOptions) {
         announce();
         return session.id;
       }
+      case 'workspace.roxy.get': {
+        if (
+          !options.roxy ||
+          !terminalOnly ||
+          workspace?.network !== 'proxy' ||
+          peer.browser ||
+          !peer.desktop
+        )
+          throw new DomainError('workspace_unavailable', phrase('service:account.managed'));
+        // Reply only to this connection. dispatch caches the acknowledgement, not this payload.
+        const result = await options.roxy.read();
+        if (peer.desktop && !peer.left)
+          send(peer, { type: 'workspace.roxy.proxy', requestId: command.requestId, result });
+        return undefined;
+      }
       case 'workspace.check':
         if (!checkNetwork || peer.browser)
           throw new DomainError('workspace_unavailable', phrase('service:account.managed'));
@@ -2915,6 +2938,7 @@ export function createProxyServer(options: ServerOptions) {
       type: 'ready',
       workspace,
       workspaceCheck: checkNetwork ? true : undefined,
+      workspaceRoxy: options.roxy && terminalOnly && !peer.browser ? true : undefined,
       protocolVersion: PROTOCOL_VERSION,
       connectionId: peer.id,
       adapter,
