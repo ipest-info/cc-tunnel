@@ -75,3 +75,26 @@ test('local API only receives the selected profile and returns a sanitized statu
   assert.equal(await roxyAction({ action: 'health', port, token: request.token }), 'unavailable');
   assert.equal(calls.length, 3);
 });
+
+test('profile creation uses the same local port and key validation before dispatch', async () => {
+  const input = {
+    action: 'create',
+    port: 50000,
+    token: 'test-only',
+    workspaceId: '',
+    id: 'alice',
+    alias: 'Office A',
+  };
+  const confirm = () => true;
+  let count = 0;
+  const create = async (args, prompt) => {
+    count++;
+    assert.equal(prompt, confirm);
+    assert.deepEqual(args, input);
+    return 'created';
+  };
+  for (const patch of [{ port: 80 }, { port: '50000' }, { token: 'bad\nheader' }])
+    assert.equal(await roxyAction({ ...input, ...patch }, confirm, undefined, create), 'invalid');
+  assert.equal(await roxyAction(input, confirm, undefined, create), 'created');
+  assert.equal(count, 1);
+});

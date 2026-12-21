@@ -112,7 +112,7 @@ sudo cat /run/cctun-admin/admin-url
 
 **Removal.** Stop a provisioned workspace first. Select 删除 and type its ID. The console removes containers, grants and the budget, retaining audit history. The deployment host keeps the workspace directory and preloaded key under `.deleted-<id>-<random>` in the private workspace root. Protect and expire these archives separately.
 
-**Downloads and help.** 客户端下载 links to this repository’s desktop and CLI builds, checksums, RoxyBrowser and the [login helper and guide](deploy/enterprise/client-guides/roxy/README.en.md). Terminal users can also download the ZIP from Client parameters. Use a saved proxy manually if you only have its alias.
+**Downloads and help.** 客户端下载 links to this repository’s desktop and CLI builds, checksums, RoxyBrowser and the [login helper and guide](deploy/enterprise/client-guides/roxy/README.en.md). Terminal users can also download the ZIP from Client parameters. Creation matches a saved team proxy by its unique remark.
 
 > On first provisioning, the company API key is copied into a plaintext credentials file protected by filesystem permissions. Assume the employee can access their key. Use individually revocable keys with appropriate limits. Provisioning an existing workspace again does not rotate its key. See [key handling and workspace setup](deploy/enterprise/README.md#开通前准备) (in Chinese).
 
@@ -133,7 +133,7 @@ Connect the desktop app with your own `wss://…/ws` URL and service token. Open
 
 The workspace proxy handles outbound traffic from the server. The RoxyBrowser proxy handles the sign-in page on Alice’s computer. Test each separately. Bob uses a company API key and can skip browser authorization.
 
-1. In your own browser profile, select `Office A` under Proxy IP → Saved proxies, test it and save. Verify that the profile and server workspace share the intended egress. The wizard does not change the browser proxy automatically.
+1. The first connection opens Settings → Account and quota. Open RoxyBrowser, copy the local key from API & AI MCP and paste it into the desktop app to create your profile. Reuse an existing profile instead if available. Test its proxy, sign in to Claude, keep the profile open and return to the app.
 2. Follow the initial prompt or run `/login` in the official terminal for your workspace. Paste the link from that session into your profile, verify the organization and authenticate. Enter any one-time code only in the terminal that initiated sign-in.
 3. Select **Check again** in the wizard and confirm the account. Send a short message with no sensitive information to verify that the model responds. See the [employee setup guide](docs/enterprise-onboarding.md) (in Chinese).
 

@@ -106,6 +106,10 @@ export async function stageDesktop(root, app, { description, files = [], depende
   );
   for (const file of [...commonjs, 'release-download.mjs', 'cctun.mjs', 'icon.png', ...files])
     cpSync(join(root, 'apps/desktop/electron', file), join(app, 'electron', file));
+  cpSync(
+    join(root, 'deploy/enterprise/client-guides/roxy/shared/roxy-api-runner.mjs'),
+    join(app, 'electron/roxy-api-runner.mjs'),
+  );
   // A file the main process loads by path is only missed when its feature is used, so each is looked for here.
   for (const file of commonjs)
     for (const [, name] of readFileSync(join(app, 'electron', file), 'utf8').matchAll(

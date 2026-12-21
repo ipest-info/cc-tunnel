@@ -1366,6 +1366,15 @@ export function App({
       section = 'general';
     visit({ page, section, sessionId: client.state.selectedId });
   };
+  // Only a connected desktop knows which setup the workspace needs. Never launch a
+  // browser, read a key or start authorization on behalf of the employee.
+  useEffect(() => {
+    if (!connected || inBrowser || !window.desktop?.roxyLocal || !state.workspace) return;
+    const key = `workspace-intro:v1:${state.serverDeviceId}:${state.workspace.id}:${state.workspace.mode}`;
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, 'seen');
+    open('settings', 'account');
+  }, [connected, inBrowser, state.serverDeviceId, state.workspace]);
   // The session in cctun, signed in as this window is; the window says how to install cctun where it is missing.
   async function openInCctun(session: Session) {
     await act(async () => {

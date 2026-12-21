@@ -897,19 +897,39 @@ handle('workspace:roxy', async () => {
 });
 handle('workspace:roxy-local', async (event, input) => {
   const { roxyAction } = require('./roxy.cjs');
-  return roxyAction(input, async (target) => {
-    const parent = BrowserWindow.fromWebContents(event.sender);
-    if (!parent || parent.isDestroyed() || !parent.isFocused()) return false;
-    const { response } = await dialog.showMessageBox(parent, {
-      type: 'question',
-      message: t('account:setup.confirmProfile'),
-      detail: t('account:setup.profileDetail', target),
-      buttons: [t('account:setup.cancel'), t('account:setup.openProfile')],
-      defaultId: 0,
-      cancelId: 0,
-    });
-    return response === 1;
-  });
+  return roxyAction(
+    input,
+    async (target) => {
+      const parent = BrowserWindow.fromWebContents(event.sender);
+      if (!parent || parent.isDestroyed() || !parent.isFocused()) return false;
+      const create = !!target.windowName;
+      const { response } = await dialog.showMessageBox(parent, {
+        type: 'question',
+        message: create ? t('account:setup.confirmCreate') : t('account:setup.confirmProfile'),
+        detail: create
+          ? t('account:setup.createDetail', target)
+          : t('account:setup.profileDetail', target),
+        buttons: [
+          t('account:setup.cancel'),
+          create ? t('account:setup.create') : t('account:setup.openProfile'),
+        ],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      return response === 1;
+    },
+    undefined,
+    async (request, confirm) => {
+      const runner = app.isPackaged
+        ? path.join(__dirname, 'roxy-api-runner.mjs')
+        : path.resolve(
+            __dirname,
+            '../../../deploy/enterprise/client-guides/roxy/shared/roxy-api-runner.mjs',
+          );
+      const { createDesktopProfile } = await import(pathToFileURL(runner).href);
+      return createDesktopProfile(request, confirm);
+    },
+  );
 });
 handle('cctun:open', async (_event, request) => {
   const { openSession } = await import(pathToFileURL(path.join(__dirname, 'cctun.mjs')).href);

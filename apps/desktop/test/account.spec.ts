@@ -278,8 +278,13 @@ test('employee preview separates network, profile and authorization without real
   await page.getByLabel('模拟网络场景').selectOption('ok');
   await button('测试出网').click();
   await expect(setup).toContainText('HTTP 200');
+  await expect(setup).toContainText('API & AI MCP');
+  await expect(setup.locator('input[type=password]')).toBeDisabled();
+  await button('创建窗口').click();
+  await expect(setup).toContainText('已创建');
+  await expect(button('创建窗口')).toBeDisabled();
+  await expect(button('打开官方终端')).toBeDisabled();
   await setup.locator('.workspace-local summary').click();
-  await expect(setup.locator('input[type=password]')).toHaveCount(0);
   await button('检查本机接口').click();
   await expect(setup).toContainText('本机接口已响应');
   await setup.getByLabel('Roxy 工作空间 ID').fill('104');

@@ -13,9 +13,19 @@ import { localeOf, useT } from './i18n.ts';
 
 type LocalRoxy = NonNullable<Window['desktop']>['roxyLocal'];
 
-// Employee-entered identifiers stay in this component and the local Electron process. The
-// workspace service cannot choose a local port or a browser profile, even via a network template.
-function RoxyLocal({ run, reset, demo }: { run: LocalRoxy; reset: () => void; demo: boolean }) {
+// The employee selects the port and any existing profile. New profiles use the workspace
+// alias only after native confirmation. Roxy credentials never go to the workspace.
+function RoxyLocal({
+  run,
+  reset,
+  demo,
+  workspace,
+}: {
+  workspace: Workspace;
+  run: LocalRoxy;
+  reset: () => void;
+  demo: boolean;
+}) {
   const t = useT();
   const [port, setPort] = useState('50000');
   const keyField = useRef<HTMLInputElement>(null);
@@ -36,114 +46,154 @@ function RoxyLocal({ run, reset, demo }: { run: LocalRoxy; reset: () => void; de
     setResult(undefined);
     reset();
   }
-  async function act(open: boolean) {
+  async function act(action: 'health' | 'create' | 'open') {
     if (pending) return;
     const token = demo ? 'demo-only' : keyField.current?.value.trim();
     clearKey();
     if (!token) return;
     setPending(true);
     setResult(undefined);
-    if (open) reset();
+    if (action !== 'health') reset();
     try {
       setResult(
         await run(
-          open
-            ? { action: 'open', token, port: Number(port), workspaceId: team, dirId: profile }
-            : { action: 'health', token, port: Number(port) },
+          action === 'create'
+            ? {
+                action,
+                token,
+                port: Number(port),
+                id: workspace.id,
+                alias: workspace.browserProxy ?? '',
+                workspaceId: team,
+              }
+            : action === 'open'
+              ? { action: 'open', token, port: Number(port), workspaceId: team, dirId: profile }
+              : { action: 'health', token, port: Number(port) },
         ),
       );
     } catch {
-      setResult('unavailable');
+      setResult(action === 'create' ? 'createUnknown' : 'unavailable');
     } finally {
       setPending(false);
     }
   }
+  const creatable = !!workspace.browserProxy && workspace.network === 'proxy';
   return (
-    <details
-      className="workspace-local"
-      onToggle={(event) => {
-        if (!event.currentTarget.open) clearKey();
-      }}
-    >
-      <summary>{t('account:setup.local')}</summary>
-      <p>{t('account:setup.localHint')}</p>
-      <div className="workspace-fields">
-        <label>
-          {t('account:setup.port')}
-          <input
-            inputMode="numeric"
-            maxLength={5}
-            autoComplete="off"
-            value={port}
-            disabled={pending}
-            onChange={(e) => change(setPort, e.target.value)}
-          />
-        </label>
-        <label>
-          {t('account:setup.team')}
-          <input
-            inputMode="numeric"
-            maxLength={16}
-            autoComplete="off"
-            value={team}
-            placeholder="workspaceId"
-            disabled={pending}
-            onChange={(e) => change(setTeam, e.target.value)}
-          />
-        </label>
-        <label>
-          {t('account:setup.profile')}
-          <input
-            maxLength={100}
-            autoComplete="off"
-            value={profile}
-            placeholder="dirId"
-            disabled={pending}
-            onChange={(e) => change(setProfile, e.target.value)}
-          />
-        </label>
-      </div>
-      {!demo && (
-        <label className="workspace-key">
-          {t('account:setup.localKey')}
-          <input
-            type="password"
-            autoComplete="off"
-            maxLength={512}
-            ref={keyField}
-            disabled={pending}
-            onChange={(e) => setHasKey(!!e.target.value.trim())}
-          />
-        </label>
+    <div className="roxy-create">
+      <p>{t('account:setup.copyKey')}</p>
+      <label className="workspace-key">
+        {t('account:setup.localKey')}
+        <input
+          type="password"
+          autoComplete="off"
+          maxLength={512}
+          ref={keyField}
+          disabled={pending || demo}
+          placeholder={demo ? '••••••••••••' : undefined}
+          onChange={(e) => setHasKey(!!e.target.value.trim())}
+        />
+      </label>
+      {creatable ? (
+        <div className="workspace-actions">
+          <button
+            type="button"
+            className="button primary"
+            disabled={
+              pending ||
+              (!demo && !hasKey) ||
+              !valid ||
+              (!!team && !/^[1-9]\d{0,15}$/.test(team)) ||
+              result === 'created' ||
+              result === 'createUnknown' ||
+              result === 'checkList'
+            }
+            onClick={() => void act('create')}
+          >
+            {t('account:setup.create')}
+          </button>
+          <span>
+            {t('account:setup.target', {
+              name: `CCTUN-${workspace.id}`,
+              alias: workspace.browserProxy!,
+            })}
+          </span>
+        </div>
+      ) : (
+        <p>{t('account:setup.noAlias')}</p>
       )}
-      <div className="workspace-actions">
-        <button
-          type="button"
-          className="button secondary"
-          disabled={pending || !valid || (!demo && !hasKey)}
-          onClick={() => void act(false)}
-        >
-          {t('account:setup.localCheck')}
-        </button>
-        <button
-          type="button"
-          className="button secondary"
-          disabled={
-            pending ||
-            (!demo && !hasKey) ||
-            !complete ||
-            result === 'opened' ||
-            result === 'uncertain'
-          }
-          onClick={() => void act(true)}
-        >
-          {t('account:setup.openProfile')}
-        </button>
-      </div>
       <p role="status">
         {pending ? t('account:setup.waiting') : result ? t(`account:setup.roxy.${result}`) : null}
       </p>
-    </details>
+      <details
+        className="workspace-local"
+        onToggle={(event) => {
+          if (!event.currentTarget.open) clearKey();
+        }}
+      >
+        <summary>{t('account:setup.local')}</summary>
+        <p>{t('account:setup.localHint')}</p>
+        <div className="workspace-fields">
+          <label>
+            {t('account:setup.port')}
+            <input
+              inputMode="numeric"
+              maxLength={5}
+              autoComplete="off"
+              value={port}
+              disabled={pending}
+              onChange={(e) => change(setPort, e.target.value)}
+            />
+          </label>
+          <label>
+            {t('account:setup.team')}
+            <input
+              inputMode="numeric"
+              maxLength={16}
+              autoComplete="off"
+              value={team}
+              placeholder="workspaceId"
+              disabled={pending}
+              onChange={(e) => change(setTeam, e.target.value)}
+            />
+          </label>
+          <label>
+            {t('account:setup.profile')}
+            <input
+              maxLength={100}
+              autoComplete="off"
+              value={profile}
+              placeholder="dirId"
+              disabled={pending}
+              onChange={(e) => change(setProfile, e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="workspace-actions">
+          <button
+            type="button"
+            className="button secondary"
+            disabled={pending || !valid || (!demo && !hasKey)}
+            onClick={() => void act('health')}
+          >
+            {t('account:setup.localCheck')}
+          </button>
+          <button
+            type="button"
+            className="button secondary"
+            disabled={
+              pending ||
+              (!demo && !hasKey) ||
+              !complete ||
+              result === 'opened' ||
+              result === 'uncertain'
+            }
+            onClick={() => void act('open')}
+          >
+            {t('account:setup.openProfile')}
+          </button>
+        </div>
+      </details>
+    </div>
   );
 }
 
@@ -229,10 +279,54 @@ export function WorkspaceSetup({
         </span>
       </div>
       <ol>
+        {!api && (
+          <li>
+            <strong>
+              {badge(confirmed)}
+              {t('account:setup.prepare')}
+            </strong>
+            <p>
+              {workspace.browserProxy
+                ? t('account:setup.alias', { alias: workspace.browserProxy })
+                : workspace.network === 'proxy'
+                  ? t('account:setup.proxy')
+                  : t('account:setup.browserDirect')}
+            </p>
+            {launch && (
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy || !connected}
+                onClick={() => void perform(launch, t('account:setup.roxyFailed'))}
+              >
+                <ExternalLink />
+                {t('account:setup.openRoxy')}
+              </button>
+            )}
+            {roxy && connected && (
+              <RoxyLocal
+                workspace={workspace}
+                demo={demo}
+                run={roxy}
+                reset={() => setConfirmed(false)}
+              />
+            )}
+            <p className="roxy-next">{t('account:setup.loginFirst')}</p>
+            <label>
+              <input
+                type="checkbox"
+                disabled={!connected}
+                checked={confirmed}
+                onChange={(e) => setConfirmed(e.target.checked)}
+              />
+              {t('account:setup.confirm')}
+            </label>
+          </li>
+        )}
         <li>
           <strong>
             {badge(!!network && !failed, failed)}
-            {t('account:setup.network')}
+            {api ? t('account:setup.network') : t('account:setup.continue')}
           </strong>
           <p>
             {workspace.network === 'proxy' ? t('account:setup.proxy') : t('account:setup.direct')}
@@ -271,44 +365,6 @@ export function WorkspaceSetup({
             <p>{t('account:setup.askAdmin')}</p>
           )}
         </li>
-        {!api && (
-          <li>
-            <strong>
-              {badge(confirmed)}
-              {t('account:setup.prepare')}
-            </strong>
-            <p>
-              {workspace.browserProxy
-                ? t('account:setup.alias', { alias: workspace.browserProxy })
-                : workspace.network === 'proxy'
-                  ? t('account:setup.proxy')
-                  : t('account:setup.browserDirect')}
-            </p>
-            {launch && (
-              <button
-                type="button"
-                className="button secondary"
-                disabled={busy || !connected}
-                onClick={() => void perform(launch, t('account:setup.roxyFailed'))}
-              >
-                <ExternalLink />
-                {t('account:setup.openRoxy')}
-              </button>
-            )}
-            {roxy && connected && (
-              <RoxyLocal demo={demo} run={roxy} reset={() => setConfirmed(false)} />
-            )}
-            <label>
-              <input
-                type="checkbox"
-                disabled={!connected}
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              {t('account:setup.confirm')}
-            </label>
-          </li>
-        )}
         <li>
           <strong>
             {badge(!!authorized)}

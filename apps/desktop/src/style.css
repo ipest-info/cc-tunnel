@@ -6040,3 +6040,24 @@ dialog:has(.cctun-dialog) {
   min-width: 0;
   width: 100%;
 }
+
+.roxy-create {
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+.roxy-create .workspace-actions span {
+  min-width: 0;
+  color: var(--text-2);
+}
+.workspace-setup li .roxy-next {
+  margin-top: 12px;
+  color: var(--text);
+  font-weight: 500;
+}
+.roxy-create p[role='status']:not(:empty) {
+  margin-top: 10px;
+  color: var(--accent-strong);
+}

@@ -58,11 +58,12 @@ function local(port, target, token) {
 }
 
 const opening = new Set();
-async function roxyAction(input, confirm, call = local) {
+async function roxyAction(input, confirm, call = local, create) {
   if (!input || !Number.isInteger(input.port) || input.port < 1024 || input.port > 65535)
     return 'invalid';
   const { action, port, workspaceId, dirId, token } = input;
   if (typeof token !== 'string' || !/^[\x21-\x7e]{1,512}$/.test(token)) return 'invalid';
+  if (action === 'create' && create) return create(input, confirm);
   if (action === 'health') return call(port, undefined, token);
   if (
     action !== 'open' ||

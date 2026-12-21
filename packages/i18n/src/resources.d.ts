@@ -10,14 +10,14 @@ export type Resources = {
       direct: '工作空间使用直连配置。';
       proxy: '工作空间已配置出站代理。浏览器代理需要单独设置。';
       api: '管理员已选择企业 API。无需登录个人账号。首次模型请求会按用量计费。';
-      prepare: '准备 RoxyBrowser 窗口';
-      alias: '选择本人专用窗口，在「代理 IP → 已有代理」中选择“{{alias}}”，测试通过后保存并打开。';
-      browserDirect: '在本人专用窗口中选择「不使用代理」，保存并打开窗口。';
-      confirm: '我已确认浏览器网络可用';
+      prepare: '1 · 准备 RoxyBrowser 窗口';
+      alias: '打开 RoxyBrowser，登录公司团队。已有本人窗口？核对代理「{{alias}}」，跳过创建。';
+      browserDirect: '请联系管理员配置带账密的团队代理，切勿直连。';
+      confirm: '已确认代理，Claude 已登录，窗口保持打开';
       openRoxy: '打开 RoxyBrowser';
       roxyFailed: '无法从默认位置打开 RoxyBrowser，请手动启动。';
-      signIn: '在官方终端发起登录';
-      instructions: '打开此工作空间的 cctun 终端，按首次登录提示操作或输入 /login。将本次登录链接粘贴到刚才的窗口，核对组织并完成本人验证。';
+      signIn: '4 · 在官方终端发起登录';
+      instructions: '点击「打开官方终端」，按提示操作或输入 /login。把刚生成的链接粘贴到仍然打开的同一 RoxyBrowser 窗口，核对账号与组织后授权。如需验证码，只填回原终端。完成后点击「重新检查」。';
       openTerminal: '打开官方终端';
       terminalFailed: '打开失败，请在本机运行 cctun 并核对服务地址。';
       verify: '返回原终端确认';
@@ -38,8 +38,8 @@ export type Resources = {
       probeHelp: '从服务端访问 api.anthropic.com。收到响应只说明网络有回包，未验证账号、模型或额度。';
       askAdmin: '当前服务未提供自检，请联系管理员测试工作空间出网。';
       apiTitle: '核对企业 API 配置';
-      local: '通过本机接口打开已有窗口（可选）';
-      localHint: '请核对 RoxyBrowser 的本地 API 端口、工作空间 ID 和本人窗口 ID。仅使用 Roxy 本机 API Key，点击操作后清空输入框。也可手动打开窗口。';
+      local: '多个团队、修改端口或打开已有窗口';
+      localHint: '默认端口 50000。多个团队时先填 Roxy 工作空间 ID，再粘贴密钥创建。只有打开已有窗口才需要窗口 ID。每次操作后密钥清空。';
       port: '本机端口';
       team: 'Roxy 工作空间 ID';
       profile: '窗口 ID';
@@ -54,10 +54,15 @@ export type Resources = {
         unavailable: '本机接口无响应，请检查端口或手动打开窗口。';
         denied: '请核对 Roxy API Key、权限和窗口 ID，或手动打开窗口。';
         uncertain: '没有收到打开结果。请先在 RoxyBrowser 查看窗口，避免重复打开。';
-        cancelled: '已取消打开窗口。';
-        busy: '正在打开该窗口。';
+        cancelled: '已取消操作。';
+        busy: '窗口操作正在进行。';
         timeout: '本机接口响应超时。';
         invalid: '请核对端口和窗口信息。';
+        created: '已创建。回到 RoxyBrowser，测试代理并手动打开本人窗口。';
+        createUnknown: '创建结果待核实。请先查看 RoxyBrowser 窗口和代理，不要重复创建。';
+        team: '未找到唯一团队。请展开下方选项，填写 Roxy 工作空间 ID，再粘贴密钥。';
+        proxy: '未找到唯一且带账密的代理。请管理员检查团队权限、代理备注与账密，禁止直连。';
+        checkList: '窗口已存在或无法核对列表。请到 RoxyBrowser 核对本人窗口，不要重复创建。';
       };
       error: {
         'proxy-refused': '企业代理拒绝连接 Claude，请联系管理员检查代理的访问规则。';
@@ -70,6 +75,14 @@ export type Resources = {
         check: '检测未完成，请检查连接后重试。';
       };
       localKey: 'Roxy 本机 API Key（仅本次操作）';
+      copyKey: '在 RoxyBrowser 左侧找到「API & AI MCP」→「API 配置」，开启本机 API，复制 API 密钥。回到这里粘贴，不要填工作空间连接凭据。';
+      target: '{{name}} · 团队代理备注：{{alias}}';
+      create: '创建窗口';
+      confirmCreate: '在 RoxyBrowser 团队中创建本人窗口？';
+      createDetail: '本机端口 {{port}} · 团队 ID {{workspaceId}}\\n窗口 {{windowName}} · 已有代理 {{alias}}\\n请核对归属。创建后先测试代理，再手动打开窗口。';
+      noAlias: '未分配代理名称，无法自动创建。请管理员核对团队代理。';
+      loginFirst: '2 · 在 RoxyBrowser 找到本人窗口，测试代理并核对出口。通过后打开窗口，访问 https://claude.ai/login，登录自己的 Claude 账号。不要关闭窗口，回到这里继续。';
+      continue: '3 · 回到客户端，测试工作空间出网';
     };
     readFailed: '读取失败。';
     usage: {
@@ -5447,6 +5460,11 @@ export type Messages = {
   'account:setup.roxy.busy': Record<string, never>;
   'account:setup.roxy.timeout': Record<string, never>;
   'account:setup.roxy.invalid': Record<string, never>;
+  'account:setup.roxy.created': Record<string, never>;
+  'account:setup.roxy.createUnknown': Record<string, never>;
+  'account:setup.roxy.team': Record<string, never>;
+  'account:setup.roxy.proxy': Record<string, never>;
+  'account:setup.roxy.checkList': Record<string, never>;
   'account:setup.error.proxy-refused': Record<string, never>;
   'account:setup.error.proxy-dns': Record<string, never>;
   'account:setup.error.dns': Record<string, never>;
@@ -5456,6 +5474,19 @@ export type Messages = {
   'account:setup.error.certificate': Record<string, never>;
   'account:setup.error.check': Record<string, never>;
   'account:setup.localKey': Record<string, never>;
+  'account:setup.copyKey': Record<string, never>;
+  'account:setup.target': { name: Value; alias: Value };
+  'account:setup.create': Record<string, never>;
+  'account:setup.confirmCreate': Record<string, never>;
+  'account:setup.createDetail': {
+    port: Value;
+    workspaceId: Value;
+    windowName: Value;
+    alias: Value;
+  };
+  'account:setup.noAlias': Record<string, never>;
+  'account:setup.loginFirst': Record<string, never>;
+  'account:setup.continue': Record<string, never>;
   'account:readFailed': Record<string, never>;
   'account:usage.title': Record<string, never>;
   'account:usage.back': Record<string, never>;

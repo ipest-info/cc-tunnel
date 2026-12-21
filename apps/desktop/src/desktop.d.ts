@@ -97,11 +97,24 @@ declare global {
       openRoxy: () => Promise<void>;
       roxyLocal: (
         input:
+          | {
+              port: number;
+              token: string;
+              action: 'create';
+              workspaceId: string;
+              id: string;
+              alias: string;
+            }
           | { port: number; token: string; action: 'health' }
           | { port: number; token: string; action: 'open'; workspaceId: string; dirId: string },
       ) => Promise<
         | 'ok'
         | 'opened'
+        | 'created'
+        | 'team'
+        | 'proxy'
+        | 'checkList'
+        | 'createUnknown'
         | 'unavailable'
         | 'denied'
         | 'uncertain'

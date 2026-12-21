@@ -103,7 +103,9 @@ function EmployeeDemo() {
               '模拟打开 RoxyBrowser。请选择本人的窗口，选择 Office A 并测试代理，随后勾选浏览器网络确认。',
             )
           }
-          roxy={async (input) => (input.action === 'open' ? 'opened' : 'ok')}
+          roxy={async (input) =>
+            input.action === 'create' ? 'created' : input.action === 'open' ? 'opened' : 'ok'
+          }
           openTerminal={async () => {
             setTerminal(true);
             setNotice('已模拟打开官方终端并完成本人授权。点击「重新检查」获取模拟登录结果。');
