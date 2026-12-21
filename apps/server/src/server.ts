@@ -100,7 +100,6 @@ import type { NativeLogin } from './native-account.ts';
 import { IdleCompactions } from './idle-compaction.ts';
 import { readIdentity, writeIdentity } from './identity.ts';
 import {
-  checkApiKey,
   credentialLaunch,
   credentialState,
   readCredentials,
@@ -368,22 +367,6 @@ export function createProxyServer(options: ServerOptions) {
   const workspace = options.workspace;
   const checkNetwork =
     workspace && options.claude ? (options.workspaceProbe ?? workspaceProbe()) : undefined;
-  const terminalOnly = workspace?.mode === 'terminal';
-  function requireChat() {
-    if (terminalOnly)
-      throw new DomainError('terminal_only', phrase('service:account.terminalOnly'));
-  }
-  // Never let a missing or damaged managed credential select a stored subscription instead.
-  function currentCredentials() {
-    const current = readCredentials(options.dataDir);
-    if (workspace?.mode === 'api-key') {
-      if (current.use !== 'api-key' || !current.apiKey)
-        throw new DomainError('api_key_missing', phrase('service:account.apiKeyMissing'));
-      checkApiKey(current.apiKey);
-    }
-    return current;
-  }
-  if (workspace?.mode === 'api-key') currentCredentials();
   const store = new SessionStore(options.dataDir);
   // The messages go to the windows that show the session; how many wait, with the session, to every window.
   const queues = new MessageQueues(store, (sessionId, queue) => {
@@ -406,7 +389,7 @@ export function createProxyServer(options: ServerOptions) {
   const peers = new Set<Peer>();
   // An API key has no plan quota to read.
   quotas.wanted = () =>
-    (workspace ? terminalOnly : readCredentials(store.directory).use !== 'api-key') &&
+    readCredentials(store.directory).use !== 'api-key' &&
     [...peers].some((peer) => peer.quotaWanted);
   // The quota is the account's: every connection hears each change, and the usage periods follow it.
   quotas.changed = (quota) => {
@@ -525,8 +508,7 @@ export function createProxyServer(options: ServerOptions) {
     : undefined;
   // The options a CLI starts with now: with the credential in use, read anew for each start.
   const withCredential = (claude: ClaudeOptions): ClaudeOptions => {
-    if (terminalOnly) return claude;
-    const launch = credentialLaunch(store.directory, process.platform, currentCredentials());
+    const launch = credentialLaunch(store.directory, process.platform);
     return launch
       ? {
           ...claude,
@@ -1292,18 +1274,12 @@ export function createProxyServer(options: ServerOptions) {
   async function publishAccount(target?: Peer, notice?: Words) {
     const { accountStatus, savedTokenMalformed } = await import('./native-account.ts');
     const state: AccountState = {
-      ...(workspace?.mode === 'api-key'
-        ? { loggedIn: false }
-        : await accountStatus(options.claude!.executable)),
+      ...(await accountStatus(options.claude!.executable)),
       login: login?.url ? { url: login.url, method: login.process.method } : null,
       notice:
         notice ??
-        (!workspace && savedTokenMalformed()
-          ? phrase('service:account.savedTokenMalformed')
-          : undefined),
-      ...(terminalOnly
-        ? { use: 'subscription' as const }
-        : credentialState(store.directory, currentCredentials())),
+        (savedTokenMalformed() ? phrase('service:account.savedTokenMalformed') : undefined),
+      ...credentialState(store.directory),
     };
     if (target) send(target, { type: 'account.state', ...state });
     else broadcast({ type: 'account.state', ...state });
@@ -1315,7 +1291,6 @@ export function createProxyServer(options: ServerOptions) {
       await publishAccount(peer);
       return;
     }
-    if (workspace) throw new DomainError('managed_account', phrase('service:account.managed'));
     if (command.type === 'account.code') {
       if (!login?.url)
         throw new DomainError('login_inactive', phrase('service:account.loginEnded'));
@@ -1433,7 +1408,6 @@ export function createProxyServer(options: ServerOptions) {
   async function readStatus(peer: Peer, command: CommandOf<'session.status'>) {
     if (!options.claude)
       throw new DomainError('native_unavailable', phrase('service:simulation.noAccountState'));
-    requireChat();
     // An API key has no plan quota to read.
     const quota = command.quota && readCredentials(store.directory).use !== 'api-key';
     // During a run its own CLI answers, so quota can be reread without waiting for the turn to end.
@@ -2142,7 +2116,6 @@ export function createProxyServer(options: ServerOptions) {
     session: Session,
     origin: 'user' | 'queue' | 'idle' = 'user',
   ) {
-    requireChat();
     if (terminals.has(session.id))
       throw new DomainError('native_busy', phrase('service:session.inCctun'));
     if (updates?.installing && command.type !== 'run.continue')
@@ -2374,7 +2347,7 @@ export function createProxyServer(options: ServerOptions) {
       case 'workspace.roxy.get': {
         if (
           !options.roxy ||
-          !terminalOnly ||
+          !workspace ||
           workspace?.network !== 'proxy' ||
           peer.browser ||
           !peer.desktop
@@ -2718,7 +2691,6 @@ export function createProxyServer(options: ServerOptions) {
       case 'queue.move':
       case 'queue.send':
       case 'queue.resume': {
-        if (command.type !== 'queue.remove') requireChat();
         // A message sent now is the user's, as if typed: it also answers a question Claude waits on.
         queues.command(command, queueAvailability(session), (item) =>
           submitItem(session, item, peer, command.type === 'queue.send' ? 'user' : 'queue'),
@@ -2938,7 +2910,8 @@ export function createProxyServer(options: ServerOptions) {
       type: 'ready',
       workspace,
       workspaceCheck: checkNetwork ? true : undefined,
-      workspaceRoxy: options.roxy && terminalOnly && !peer.browser ? true : undefined,
+      workspaceRoxy:
+        options.roxy && workspace?.network === 'proxy' && !peer.browser ? true : undefined,
       protocolVersion: PROTOCOL_VERSION,
       connectionId: peer.id,
       adapter,

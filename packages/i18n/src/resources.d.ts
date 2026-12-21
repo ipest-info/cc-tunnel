@@ -21,10 +21,11 @@ export type Resources = {
       openTerminal: '打开官方终端';
       terminalFailed: '打开失败，请在本机运行 cctun 并核对服务地址。';
       verify: '回到桌面端，点击「重新检查」确认登录';
-      finish: '原终端提示成功后，点击下方「重新检查」。确认显示「终端已登录」且组织正确，再发送一条消息验证模型是否可用。不要分享授权链接或授权码。';
+      finish: '原终端提示成功后，点击下方「重新检查」。确认显示「账号已登录」且组织正确，再发送一条消息验证模型是否可用。不要分享授权链接或授权码。';
+      sharedAccount: '桌面端对话和官方终端共用这个工作空间的 Claude 账号。';
       unknown: '状态待核实';
       pending: '等待本人登录';
-      signedIn: '终端已登录 · {{name}}';
+      signedIn: '账号已登录 · {{name}}';
       check: '重新检查';
       configured: '企业 API 已配置，未验证额度';
       failed: '未读到账号状态，请检查工作空间连接后重试。';
@@ -3784,7 +3785,7 @@ export type Resources = {
       tokenInvalid: '这不是 setup token：令牌以 sk-ant-oat 开头。';
       savedTokenMalformed: '保存的 setup token 格式不对，无法使用。请退出登录后重新配置。';
       managed: '此工作空间由管理员分配授权。请在官方终端管理个人登录。';
-      terminalOnly: '此工作空间仅提供官方终端，未启用 SDK 对话。';
+      terminalOnly: '桌面端 SDK 对话和官方终端共用此工作空间的 Claude 账号。';
       apiKeyInvalid: '这不是 API key：Anthropic 的 API key 以 sk-ant-api 开头，在 Claude Console 的 API Keys 页面创建。';
       apiKeyIsToken: '这是 setup token，不是 API key。请用“Setup token 登录”保存它。';
       apiKeyIsAdmin: '这是 Admin API key，只能管理组织，不能调用模型。请在 Claude Console 另建一个普通的 API key。';
@@ -5429,6 +5430,7 @@ export type Messages = {
   'account:setup.terminalFailed': Record<string, never>;
   'account:setup.verify': Record<string, never>;
   'account:setup.finish': Record<string, never>;
+  'account:setup.sharedAccount': Record<string, never>;
   'account:setup.unknown': Record<string, never>;
   'account:setup.pending': Record<string, never>;
   'account:setup.signedIn': { name: Value };

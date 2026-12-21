@@ -258,7 +258,6 @@ export function WorkspaceSetup({
   const [unknown, setUnknown] = useState(false);
   const [network, setNetwork] = useState<WorkspaceNetwork>();
   const [probing, setProbing] = useState(false);
-  const api = workspace.mode === 'api-key';
   const signedIn = !!(
     connected &&
     !unknown &&
@@ -266,7 +265,7 @@ export function WorkspaceSetup({
     account.authMethod === 'claude.ai' &&
     (!account.loginExpiresAt || Date.parse(account.loginExpiresAt) > Date.now())
   );
-  const authorized = api ? connected && !unknown && account?.use === 'api-key' : signedIn;
+  const authorized = signedIn;
   const failed =
     network?.status === 'failed' || (network?.status === 'reachable' && network.http === 407);
   async function perform(action: () => Promise<unknown>, error: string, checking = false) {
@@ -311,52 +310,50 @@ export function WorkspaceSetup({
         </span>
       </div>
       <ol>
-        {!api && (
-          <li>
-            <strong>
-              {badge(confirmed)}
-              {t('account:setup.prepare')}
-            </strong>
-            <p>
-              {workspace.network === 'proxy'
-                ? t('account:setup.profileProxy')
-                : t('account:setup.browserDirect')}
-            </p>
-            {launch && (
-              <button
-                type="button"
-                className="button secondary"
-                disabled={busy || !connected}
-                onClick={() => void perform(launch, t('account:setup.roxyFailed'))}
-              >
-                <ExternalLink />
-                {t('account:setup.openRoxy')}
-              </button>
-            )}
-            {roxy && connected && (
-              <RoxyLocal
-                workspace={workspace}
-                demo={demo}
-                run={roxy}
-                reset={() => setConfirmed(false)}
-              />
-            )}
-            <p className="roxy-next">{t('account:setup.loginFirst')}</p>
-            <label>
-              <input
-                type="checkbox"
-                disabled={!connected}
-                checked={confirmed}
-                onChange={(e) => setConfirmed(e.target.checked)}
-              />
-              {t('account:setup.confirm')}
-            </label>
-          </li>
-        )}
+        <li>
+          <strong>
+            {badge(confirmed)}
+            {t('account:setup.prepare')}
+          </strong>
+          <p>
+            {workspace.network === 'proxy'
+              ? t('account:setup.profileProxy')
+              : t('account:setup.browserDirect')}
+          </p>
+          {launch && (
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy || !connected}
+              onClick={() => void perform(launch, t('account:setup.roxyFailed'))}
+            >
+              <ExternalLink />
+              {t('account:setup.openRoxy')}
+            </button>
+          )}
+          {roxy && connected && (
+            <RoxyLocal
+              workspace={workspace}
+              demo={demo}
+              run={roxy}
+              reset={() => setConfirmed(false)}
+            />
+          )}
+          <p className="roxy-next">{t('account:setup.loginFirst')}</p>
+          <label>
+            <input
+              type="checkbox"
+              disabled={!connected}
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            {t('account:setup.confirm')}
+          </label>
+        </li>
         <li>
           <strong>
             {badge(!!network && !failed, failed)}
-            {api ? t('account:setup.network') : t('account:setup.continue')}
+            {t('account:setup.continue')}
           </strong>
           <p>
             {workspace.network === 'proxy' ? t('account:setup.proxy') : t('account:setup.direct')}
@@ -398,49 +395,41 @@ export function WorkspaceSetup({
         <li>
           <strong>
             {badge(!!authorized)}
-            {api ? t('account:setup.apiTitle') : t('account:setup.signIn')}
+            {t('account:setup.signIn')}
           </strong>
-          {api ? (
-            <p>{t('account:setup.api')}</p>
-          ) : (
-            <>
-              <p>{t('account:setup.instructions')}</p>
-              {openTerminal && (
-                <button
-                  type="button"
-                  className="button secondary"
-                  disabled={busy || !connected || (!confirmed && !signedIn)}
-                  onClick={() => void perform(openTerminal, t('account:setup.terminalFailed'))}
-                >
-                  <SquareTerminal />
-                  {t('account:setup.openTerminal')}
-                </button>
-              )}
-              <TerminalLoginGuide />
-              <details>
-                <summary>{t('account:setup.verify')}</summary>
-                <p>{t('account:setup.finish')}</p>
-                <p>{t('service:account.terminalOnly')}</p>
-              </details>
-            </>
-          )}
+          <>
+            <p>{t('account:setup.instructions')}</p>
+            {openTerminal && (
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy || !connected || (!confirmed && !signedIn)}
+                onClick={() => void perform(openTerminal, t('account:setup.terminalFailed'))}
+              >
+                <SquareTerminal />
+                {t('account:setup.openTerminal')}
+              </button>
+            )}
+            <TerminalLoginGuide />
+            <details>
+              <summary>{t('account:setup.verify')}</summary>
+              <p>{t('account:setup.finish')}</p>
+              <p>{t('account:setup.sharedAccount')}</p>
+            </details>
+          </>
         </li>
       </ol>
       <div className="workspace-check">
         <span role="status">
           {!connected || unknown || !account
             ? t('account:setup.unknown')
-            : api
-              ? authorized
-                ? t('account:setup.configured')
-                : t('account:setup.unknown')
-              : signedIn
-                ? t('account:setup.signedIn', {
-                    name: account.organization || account.email || 'Claude Code',
-                  })
-                : account.loggedIn
-                  ? t('account:setup.unknown')
-                  : t('account:setup.pending')}
+            : signedIn
+              ? t('account:setup.signedIn', {
+                  name: account.organization || account.email || 'Claude Code',
+                })
+              : account.loggedIn
+                ? t('account:setup.unknown')
+                : t('account:setup.pending')}
         </span>
         <button
           type="button"

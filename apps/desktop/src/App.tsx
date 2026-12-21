@@ -759,9 +759,7 @@ export function App({
   // A native run accepts follow-up messages from wherever it can be worked on. A terminal of cctun holding the session
   // takes them as typed at it, except while it waits on a choice there, which they would answer.
   const terminalRun = selected?.activeRun?.surface === 'terminal' ? selected.activeRun : undefined;
-  const terminalOnly = state.workspace?.mode === 'terminal';
   const inputDisabled =
-    (terminalOnly && !terminalRun) ||
     !connected ||
     busy ||
     !!history?.loading ||
@@ -1395,7 +1393,7 @@ export function App({
     quota = false,
     reportError: (error: string | RequestInterruptedError) => void = setError,
   ) {
-    if (terminalOnly || !sessionId || statusPending.current) return;
+    if (!sessionId || statusPending.current) return;
     statusPending.current = true;
     setRefreshing(true);
     try {
@@ -3097,60 +3095,20 @@ export function App({
                 </p>
               </div>
             )}
-            {state.workspace?.mode === 'api-key' && !browser && !selected && (
-              <div className="elsewhere-bar">
-                <p>{t('account:setup.api')}</p>
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => open('settings', 'account')}
-                >
-                  {t('account:setup.title')}
-                </button>
-              </div>
+            {nativeMode && selected && !selected.activeRun && (!away || remote) && (
+              <IdleReminder
+                events={events}
+                settings={state.compaction}
+                canCompact={canCompact && !controlsDisabled}
+                compact={() => {
+                  void compact();
+                }}
+                startFresh={() => {
+                  if (onThis(selected)) void createInProject(selected.projectPath);
+                  else void newSession();
+                }}
+              />
             )}
-            {terminalOnly && !terminalRun && (
-              <div className="elsewhere-bar">
-                <p>{t('service:account.terminalOnly')}</p>
-                {!browser && (
-                  <button
-                    type="button"
-                    className="button secondary"
-                    onClick={() => open('settings', 'account')}
-                  >
-                    {t('account:setup.title')}
-                  </button>
-                )}
-                {selected && window.desktop?.openInCctun && (
-                  <button
-                    type="button"
-                    className="button primary"
-                    disabled={!connected || busy}
-                    onClick={() => void openInCctun(selected)}
-                  >
-                    {t('account:setup.openTerminal')}
-                  </button>
-                )}
-              </div>
-            )}
-            {nativeMode &&
-              !terminalOnly &&
-              selected &&
-              !selected.activeRun &&
-              (!away || remote) && (
-                <IdleReminder
-                  events={events}
-                  settings={state.compaction}
-                  canCompact={canCompact && !controlsDisabled}
-                  compact={() => {
-                    void compact();
-                  }}
-                  startFresh={() => {
-                    if (onThis(selected)) void createInProject(selected.projectPath);
-                    else void newSession();
-                  }}
-                />
-              )}
             {selected && away && !remote && queuePanel && (
               <div className="composer-area">{queuePanel}</div>
             )}

@@ -2106,10 +2106,9 @@ test('a managed workspace started from its environment opens its Web entry at th
 });
 
 for (const mode of ['terminal', 'api-key'] as const) {
-  test(`managed ${mode} workspace enforces its authorization boundary`, async (t) => {
+  test(`managed ${mode} workspace behaves like an independent server`, async (t) => {
     const dataDir = mkdtempSync(join(tmpdir(), 'cctun-managed-'));
     let close = async () => {};
-    // After hooks run in the order they were added: the server is closed before its directory is removed.
     t.after(async () => {
       await close();
       rmSync(dataDir, { recursive: true, force: true });
@@ -2127,7 +2126,6 @@ for (const mode of ['terminal', 'api-key'] as const) {
     };
     const key = 'sk-ant-api03-' + 'x'.repeat(34);
     if (mode === 'api-key') {
-      assert.throws(() => createProxyServer(options), { code: 'api_key_missing' });
       const { saveApiKey } = await import('../src/credentials.ts');
       saveApiKey(dataDir, key);
     }
@@ -2147,36 +2145,18 @@ for (const mode of ['terminal', 'api-key'] as const) {
     assert.ok(checked.type === 'response' && checked.ok && report.type === 'workspace.network');
     assert.equal(checked.requestId, report.requestId);
     assert.deepEqual(report.result, { status: 'reachable', http: 404, checkedAt: 1234 });
-    const denied = async (command: object, code: string) => {
+
+    const created = await client.request({ type: 'server.session.create', title: 'setup' });
+    assert.ok(created.type === 'response' && created.sessionId);
+    const { sessionId } = created;
+    for (const command of [
+      { type: 'message.send', sessionId, text: 'test' },
+      { type: 'session.status', sessionId },
+      { type: 'queue.add', sessionId, itemId: randomUUID(), text: 'later' },
+    ]) {
       const response = await client.request(command);
       assert.ok(response.type === 'response');
-      assert.equal(response.code, code);
-    };
-    await denied({ type: 'workspace.roxy.get' }, 'workspace_unavailable');
-    for (const command of [
-      { type: 'account.logout' },
-      { type: 'account.use', use: 'subscription' },
-      { type: 'account.apiKey.remove' },
-      { type: 'account.login' },
-    ])
-      await denied(command, 'managed_account');
-    if (mode === 'api-key') {
-      await client.request({ type: 'account.status' });
-      const state = await client.wait((m) => m.type === 'account.state');
-      assert.ok(state.type === 'account.state' && state.use === 'api-key');
-      assert.ok(!JSON.stringify(state).includes(key));
-      rmSync(join(dataDir, 'credentials.json'));
-      await denied({ type: 'account.status' }, 'api_key_missing');
-    } else {
-      const created = await client.request({ type: 'server.session.create', title: 'setup' });
-      assert.ok(created.type === 'response' && created.sessionId);
-      const { sessionId } = created;
-      await denied({ type: 'message.send', sessionId, text: 'test' }, 'terminal_only');
-      await denied({ type: 'session.status', sessionId }, 'terminal_only');
-      await denied(
-        { type: 'queue.add', sessionId, itemId: randomUUID(), text: 'later' },
-        'terminal_only',
-      );
+      assert.notEqual(response.code, 'terminal_only');
     }
   });
 }

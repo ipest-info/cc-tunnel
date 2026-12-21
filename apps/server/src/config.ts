@@ -42,20 +42,22 @@ export function environmentConfig(env: NodeJS.ProcessEnv, defaultDataDir: string
     throw new Error('Invalid PROXY_GRACE_SECONDS');
   if (native && !reverseProxy && (!env.PROXY_TLS_CERT || !env.PROXY_TLS_KEY))
     throw new Error('Direct mode requires PROXY_TLS_CERT and PROXY_TLS_KEY.');
-  const managed = env.PROXY_WORKSPACE_ID !== undefined || env.PROXY_WORKSPACE_MODE !== undefined;
+  const managed = env.PROXY_WORKSPACE_ID !== undefined;
   if (managed && !native) throw new Error('Managed workspaces require the claude-code adapter.');
   if (managed && !(env.HTTPS_PROXY || env.https_proxy))
     throw new Error('Managed workspaces require an outbound proxy.');
   const workspace = managed
     ? workspaceSchema.parse({
         id: env.PROXY_WORKSPACE_ID,
-        mode: env.PROXY_WORKSPACE_MODE,
+        // Managed workspaces are independent CC Tunnel servers. The legacy mode field is
+        // retained in the public shape for old manifests, but it no longer restricts the client.
+        mode: 'terminal',
         network: 'proxy',
       })
     : undefined;
   const options: ServerOptions = {
     workspace,
-    ...(workspace?.mode === 'terminal' &&
+    ...(workspace &&
     reverseProxy &&
     env.PROXY_MANAGED_WEB === '1' &&
     env.HTTPS_PROXY === 'http://egress-only:3128'

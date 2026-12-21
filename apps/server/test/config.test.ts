@@ -108,9 +108,8 @@ test('workspace configuration requires native mode and only publishes network la
   assert.equal(environmentConfig(gateway, '/state').options.roxy, undefined);
   const managed = { ...gateway, HTTPS_PROXY: 'http://egress-only:3128' };
   assert.ok(environmentConfig(managed, '/state').options.roxy);
-  assert.equal(
+  assert.ok(
     environmentConfig({ ...managed, PROXY_WORKSPACE_MODE: 'api-key' }, '/state').options.roxy,
-    undefined,
   );
   clearServiceVariables(gateway);
   assert.equal(gateway.PROXY_MANAGED_WEB, undefined);
@@ -120,5 +119,9 @@ test('workspace configuration requires native mode and only publishes network la
   );
   assert.throws(() => environmentConfig({ ...env, PROXY_ADAPTER: 'simulation' }, '/state'));
   assert.throws(() => environmentConfig({ ...env, HTTPS_PROXY: undefined }, '/state'));
-  assert.throws(() => environmentConfig({ ...env, PROXY_WORKSPACE_MODE: undefined }, '/state'));
+  assert.equal(
+    environmentConfig({ ...env, PROXY_WORKSPACE_MODE: undefined }, '/state').options.workspace
+      ?.mode,
+    'terminal',
+  );
 });

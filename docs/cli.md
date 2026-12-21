@@ -66,7 +66,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 
 两者都装时以图形客户端自带的为准：Windows 安装器把它排在 PATH 中单独安装的前面，macOS、Linux 上 `~/.local/bin/cctun` 指向它。单独安装的那份留在原处；再运行它的安装脚本只更新文件，不会把命令改回去。
 
-**RoxyBrowser 授权**：本分支构建的 CLI 和桌面端在 `cctun/roxy/` 内提供[中英文教程与本机助手](../deploy/enterprise/client-guides/roxy/README.md)。也可在后台「客户端下载」下载完整 ZIP。`cctun login` 连接工作空间；启动 `cctun` 后，在原版 Claude Code 终端用 `/login` 完成本人授权。企业 API 模式跳过浏览器步骤。
+**RoxyBrowser 授权**：本分支构建的 CLI 和桌面端在 `cctun/roxy/` 内提供[中英文教程与本机助手](../deploy/enterprise/client-guides/roxy/README.md)。也可在后台「客户端下载」下载完整 ZIP。`cctun login` 连接工作空间；启动 `cctun` 后，在原版 Claude Code 终端用 `/login` 完成本人授权。企业版不代管模型授权；每个员工都在自己的独立工作空间里完成同样的浏览器登录和 Claude Code 授权。
 
 **卸载**：图形客户端自带的随图形客户端卸载：Windows 上 PATH 里的那一项一并去掉；macOS、Linux 上留下的 `~/.local/bin/cctun` 链接失效，删掉即可。单独安装的，删除安装目录（Windows 还要从用户 PATH 去掉它；macOS、Linux 还有 `~/.local/bin/cctun`，以及 shell 配置文件里标着 `# cctun` 的那一行，如果安装时加过）。设置与保存的登录在 `%APPDATA%\cctun`（Windows）、`~/Library/Application Support/cctun`（macOS）或 `~/.config/cctun`（Linux）。设置里有这台电脑的设备 ID（装有图形客户端时用它的）：删掉设置再登录，服务端会把它当作另一台电脑，原来在这台电脑上的会话要在图形客户端里接到本机才能继续用。升级或重新安装不会动设置。
 
