@@ -41,7 +41,7 @@ check CFBundleVersion "$build"
 check CFBundleIdentifier info.ipest.cctunnel
 check CFBundleSupportedPlatforms:0 iPhoneOS
 check MinimumOSVersion 16.0
-xcrun lipo -verify_arch arm64 "$app/CCTUN"
+xcrun lipo "$app/CCTUN" -verify_arch arm64
 test -s "$app/Assets.car" && test -s "$app/LICENSE.txt" || exit 1
 test ! -e "$app/embedded.mobileprovision"
 ipa="CCTUN-$version-ios-arm64.ipa"
