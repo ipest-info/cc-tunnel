@@ -15,6 +15,9 @@ on:
   pull_request:
     paths:
       - .github/workflows/package.yml
+      - apps/ios/**
+      - .github/workflows/ios.yml
+      - scripts/package-ios.sh
       - scripts/package-*.mjs
       - scripts/release-manifest.mjs
       - scripts/smoke-posix-package.mjs
@@ -28,12 +31,14 @@ concurrency:
 # The steps that download Electron and the packaging tools are tried a second time after a minute: those
 # downloads now and then time out.
 jobs:
+  ios:
+    uses: ./.github/workflows/ios.yml
   # The server image of the release, for amd64 and arm64 (see images.yml). It is built once every client is: an
   # image tag is never moved once pushed, so a release whose clients failed must not leave one behind, or trying
   # again after a fix would stop at the tag of the commit before.
   images:
     if: inputs.release != ''
-    needs: [windows, macos, linux, cli-linux-arm64, server]
+    needs: [windows, macos, linux, cli-linux-arm64, server, ios]
     uses: ./.github/workflows/images.yml
     permissions:
       contents: read
@@ -270,7 +275,7 @@ jobs:
   # write to the repository.
   attach:
     if: inputs.release != ''
-    needs: [windows, macos, linux, cli-linux-arm64, server, images]
+    needs: [windows, macos, linux, cli-linux-arm64, server, ios, images]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -282,12 +287,12 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@v8
         with:
-          pattern: '{windows-x64,macos-arm64,macos-x64,linux-x64,server,cli-*}'
+          pattern: '{windows-x64,macos-arm64,macos-x64,linux-x64,ios-arm64,server,cli-*}'
           merge-multiple: true
           path: downloaded
       - run: |
           mkdir release
-          mv downloaded/*.exe downloaded/*.dmg downloaded/*.deb downloaded/*.tar.gz downloaded/cctun-*.zip release/
+          mv downloaded/*.ipa downloaded/*.exe downloaded/*.dmg downloaded/*.deb downloaded/*.tar.gz downloaded/cctun-*.zip release/
           cp deploy/install.sh deploy/install-cctun.sh deploy/install-cctun.ps1 release/
           node scripts/release-manifest.mjs release
           gh release upload "$TAG" release/* --repo "$GITHUB_REPOSITORY"

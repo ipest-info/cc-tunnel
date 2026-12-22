@@ -235,6 +235,7 @@ If you have one computer and Claude Code runs well on it locally, the local vers
 | 🗂️ **Projects and sessions** | Projects are registered on the server and shared by every client; rename or remove them; create, search, fork, export to Markdown; edit and resend any of your own messages |
 | 💬 **The conversation** | Streaming replies, thinking summaries, tool calls with their input and results; add messages during a run, stop at any time; plans shown as documents you can edit before they run |
 | 🎛️ **Native controls** | Model, reasoning effort, approval mode, context usage and manual compaction, common Claude Code settings; open the current session in `cctun` with one click |
+| 📱 **CCTUN for iOS** | iPhone and iPad (iOS 16+), using the workspace Web entry | [Setup and signing](docs/ios.md) · unsigned IPA on the release page |
 | ⌨️ **Terminal client** | `cctun` opens the official Claude Code in your own terminal, sharing sessions, context and usage statistics with the desktop client, and a session open in a terminal can be messaged or taken over from any client; it uses less of the 5-hour quota (see [Your account](docs/account.en.md)) |
 | 🤖 **Working with other agents** | Other agents and scripts hand out and follow tasks and answer approvals through `cctun -p`, editors connect through `cctun acp`; Claude can also run command-line agents on your computers |
 | 📂 **File panel** | Browse the files of this computer, the server and other online computers: view them in tabs (line numbers, syntax highlighting, search), upload and download, copy and paste between them; click a file path in a reply to open it here |
@@ -304,7 +305,7 @@ Manual installation, the three certificate modes, backup and restore are in the 
 
 ### 2. Install a client
 
-Install either client or both. Each must be the **same version** as the service.
+Choose the clients you need. Each must be the **same version** as the service.
 
 | | Good for | Get it |
 | --- | --- | --- |
@@ -409,6 +410,7 @@ npm ci
 npm run dev               # local simulated service + browser UI, no account needed
 npm test                  # unit tests; also typecheck, test:ui, check
 npm run package:windows   # builds the Windows installer; preparation in apps/desktop/README.md
+npm run package:ios       # build an unsigned CCTUN IPA on macOS
 npm run package:macos     # on a Mac, builds a DMG for its CPU in artifacts/macos/
 npm run package:server    # builds the server archive; on the server, run its deploy/install-source.sh
 ```

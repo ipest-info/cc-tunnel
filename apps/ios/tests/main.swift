@@ -1,0 +1,39 @@
+import Foundation
+
+let workspace = Workspace(address: " https://Team.Example:18001/my-entry ")!
+precondition(workspace.origin == "https://team.example:18001")
+precondition(workspace.entry.absoluteString == "https://team.example:18001/my-entry/")
+precondition(
+  workspace.endpoint("login").absoluteString == "https://team.example:18001/my-entry/api/login")
+precondition(Workspace(address: "https://team.example:443")!.origin == "https://team.example")
+precondition(
+  Workspace(address: "https://team.example/")!.entry.absoluteString == "https://team.example/")
+for address in [
+  "http://team.example", "https://a:b@team.example", "https://team.example/?token=x",
+  "https://team.example/#x", "wss://team.example/ws", "https://team.example/ws",
+  "https://team.example/a/b", "https://team.example:0/", "https://team.example/%2e%2e",
+  "https://team.example/api",
+] {
+  precondition(Workspace(address: address) == nil, address)
+}
+precondition(!workspace.contains(URL(string: "https://team.example:18002/my-entry/")!))
+precondition(!workspace.contains(URL(string: "https://team.example.evil:18001/")!))
+precondition(workspace.contains(workspace.endpoint("session")))
+precondition(Workspace(address: workspace.origin, fingerprint: "bad") == nil)
+let pin = [String](repeating: "AF", count: 32).joined(separator: ":")
+precondition(
+  Workspace(address: workspace.origin, fingerprint: pin)?.fingerprint
+    == String(repeating: "af", count: 32))
+let header =
+  "cc_web_123_abc=secret; Path=/my-entry/; HttpOnly; SameSite=Strict; Max-Age=120; Secure"
+func accepts(_ value: String) -> Bool {
+  HTTPCookie.cookies(
+    withResponseHeaderFields: ["Set-Cookie": value], for: workspace.endpoint("login")
+  ).contains(where: workspace.accepts)
+}
+precondition(accepts(header))
+for part in ["Secure", "HttpOnly", "cc_web_", "my-entry/"] {
+  precondition(!accepts(header.replacingOccurrences(of: part, with: "")))
+}
+precondition(!accepts(header + "; Domain=.example"))
+print("iOS workspace URLs, origin isolation, pins and Web session cookie checks passed.")

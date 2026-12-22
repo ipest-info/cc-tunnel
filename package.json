@@ -36,6 +36,7 @@
     "prepare:windows": "pwsh.exe -NoLogo -NoProfile -File scripts/prepare-windows.ps1",
     "prepare:windows:package": "pwsh.exe -NoLogo -NoProfile -File scripts/prepare-windows.ps1 -IncludePowerShell",
     "package:windows": "node scripts/package-windows.mjs",
+    "package:ios": "bash scripts/package-ios.sh",
     "package:macos": "node scripts/package-macos.mjs",
     "package:linux": "node scripts/package-linux.mjs",
     "package:cli": "node scripts/package-cli.mjs",

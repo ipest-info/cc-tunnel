@@ -88,6 +88,7 @@ const [
   cliLinuxArm,
   cliMacArm,
   cliMacIntel,
+  ios,
 ] = releaseFiles(version);
 // A file of this release, downloaded by following the link.
 const file = (name) => `${repository}/releases/download/${tag}/${name}`;
@@ -108,6 +109,8 @@ const notes = [
   '| --- | --- | --- | --- |',
   `| **图形客户端** | ${link('x64 安装包', installer)} | ${link('Apple 芯片', macArm)} · ${link('Intel', macIntel)} | ${link('x64 .deb', deb)} |`,
   `| **终端客户端 cctun** | ${link('x64', cliWindows)} | ${link('Apple 芯片', cliMacArm)} · ${link('Intel', cliMacIntel)} | ${link('x64', cliLinux)} · ${link('arm64', cliLinuxArm)} |`,
+  '',
+  `**iPhone / iPad（iOS 16+）**：${link('CCTUN 未签名 IPA', ios)}，需 Apple 签名后安装。见[安装与登录](${repository}/blob/${tag}/docs/ios.md)。`,
   '',
   `**一键安装 \`cctun\`**：装的是最新的正式版；要装这一版时先指定 \`CCTUN_VERSION=${version}\`，见[终端客户端](${repository}/blob/main/docs/cli.md#安装)。`,
   '',

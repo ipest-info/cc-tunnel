@@ -232,6 +232,7 @@ npm run fleet -- demo
 | 🗂️ **项目与会话** | 项目由服务端登记、各端共用，可改名、移除；新建、搜索、分叉、导出 Markdown；从任意一条自己的消息“编辑重发” |
 | 💬 **对话过程** | 流式回复、思考摘要、工具调用的入参与结果；运行中追加消息、随时停止；计划显示为文档，可修改后再执行 |
 | 🎛️ **原生控制** | 模型、推理强度、审批模式、上下文占用与主动压缩、Claude Code 常用设置；一键在 `cctun` 里打开当前会话 |
+| 📱 **CCTUN 手机端** | iPhone / iPad（iOS 16+），通过工作空间 Web 入口连接 | [安装与登录](docs/ios.md) · 发布页提供需自行签名的 IPA |
 | ⌨️ **终端客户端** | `cctun` 在自己的终端里打开原版 Claude Code，与图形客户端共用会话、上下文和调用统计，终端里开着的会话在任一端都能发消息或接过来；更省 5 小时额度（见[账号须知](docs/account.md)） |
 | 🤖 **与其他 agent 协作** | 其他 agent 和脚本经 `cctun -p` 派发、跟进任务并处理审批，编辑器经 `cctun acp` 接入；Claude 也能调用电脑上的命令行 agent |
 | 📂 **文件面板** | 浏览本机、服务端和其他在线电脑的文件：多标签查看（行号、语法高亮、查找）、上传下载、在不同位置之间复制粘贴；回复里的文件路径点一下就在这里打开 |
@@ -301,7 +302,7 @@ sudo cc-tunnel help      # 全部命令：更换凭据、备份恢复、证书�
 
 ### 2. 安装客户端
 
-两种客户端可以只装一种，也可以都装；都要与服务端是**同一版本**。
+按需选择客户端，客户端与服务端应使用**同一版本**。
 
 | | 适合 | 获取 |
 | --- | --- | --- |
@@ -410,6 +411,7 @@ npm ci
 npm run dev               # 本地模拟服务 + 浏览器界面，不需要任何账号
 npm test                  # 单元测试；另有 typecheck、test:ui、check
 npm run package:windows   # 生成 Windows 安装包，准备步骤见 apps/desktop/README.md
+npm run package:ios       # 在 Mac 上构建 CCTUN 未签名 IPA
 npm run package:macos     # 在 Mac 上生成当前芯片的 DMG，输出到 artifacts/macos/
 npm run package:server    # 生成服务端程序包，传到服务器后运行其中的 deploy/install-source.sh
 ```

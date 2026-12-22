@@ -6,6 +6,15 @@
 
 本仓库 fork 自 [sun168567/cc-desk-tunnel](https://github.com/sun168567/cc-desk-tunnel)。0.3.30 及更早的版本由原项目发布，这些小节里的安装命令、镜像地址、发布页和议题链接都属于原项目，不适用于本仓库；本仓库的安装方法见 [README](README.md#快速开始)。
 
+## 0.3.35
+
+新增 CCTUN 手机端，支持 iPhone 和 iPad 访问个人工作空间。
+
+### 新增功能
+
+- 基于 [Dgkncn 的 iOS 客户端](https://github.com/Dgkncn/ccdt-roxy-claude-guide) 适配工作空间 HTTPS 入口、个人钥匙串、动态码登录和过期重连。
+- 管理后台提供手机端参数、安装说明和下载入口。发行包附带未签名 IPA，需使用 Apple 签名后安装。
+
 ## 0.3.34
 
 工作空间恢复个人账号操作，教程截图可在当前页面放大查看。
