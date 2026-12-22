@@ -175,7 +175,7 @@ test('setup token can be configured before any session, stays masked, and ordina
 });
 
 for (const mode of ['terminal', 'api-key'] as const) {
-  test(`managed ${mode} setup separates browser instructions and authorization`, async ({
+  test(`legacy ${mode} workspace keeps personal account controls and optional setup`, async ({
     page,
   }) => {
     const requests: string[] = [];
@@ -216,7 +216,7 @@ for (const mode of ['terminal', 'api-key'] as const) {
             authMethod: signedIn ? 'claude.ai' : 'none',
             organization: 'Example',
             login: null,
-            use: mode === 'api-key' ? 'api-key' : 'subscription',
+            use: 'subscription',
           });
         reply({ type: 'response', requestId: message.requestId, ok: true });
       });
@@ -233,10 +233,11 @@ for (const mode of ['terminal', 'api-key'] as const) {
       .click();
     const setup = page.getByRole('region', { name: '工作空间设置' });
     await expect(setup).toContainText('工作空间 · alice');
-    await expect(page.getByRole('button', { name: '普通登录' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Setup token 登录' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '普通登录', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Setup token 登录', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '添加 API key', exact: true })).toBeVisible();
     if (mode === 'terminal') {
-      await expect(setup).toContainText('使用当前工作空间的代理');
+      await expect(setup).toContainText('使用当前工作空间的代理地址和账密');
       await expect(setup).not.toContainText('Office A');
       expect(requests).not.toContain('workspace.check');
       await setup.getByRole('button', { name: '测试出网' }).click();
@@ -248,16 +249,21 @@ for (const mode of ['terminal', 'api-key'] as const) {
       await expect(setup).toContainText('等待本人登录');
       signedIn = true;
       await setup.getByRole('button', { name: '重新检查' }).click();
-      await expect(setup).toContainText('终端已登录 · Example');
+      await expect(setup).toContainText('账号已登录 · Example');
     } else {
-      await expect(setup).not.toContainText('RoxyBrowser');
+      await expect(setup).toContainText('RoxyBrowser');
       await expect(setup).toContainText('当前服务未提供自检');
-      await expect(setup).toContainText('企业 API 已配置，未验证额度');
+      await expect(setup).toContainText('等待本人登录');
     }
     expect(
       requests.filter((name) => name.startsWith('account.') && name !== 'account.status'),
     ).toEqual([]);
-    expect(requests).not.toContain('session.status');
+    if (signedIn) {
+      await expect(page.getByRole('button', { name: '退出登录', exact: true })).toBeVisible();
+    } else {
+      await page.getByRole('button', { name: '普通登录', exact: true }).click();
+      await expect.poll(() => requests.includes('account.login')).toBe(true);
+    }
     await page.setViewportSize({ width: 760, height: 780 });
     await expect(setup).toBeVisible();
     expect(await setup.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
@@ -283,14 +289,14 @@ test('employee preview separates network, profile and authorization without real
 }) => {
   await page.goto('/workspace-demo.html');
   const setup = page.getByRole('region', { name: '工作空间设置' });
-  await expect(setup).toContainText('使用当前工作空间的代理');
+  await expect(setup).toContainText('使用当前工作空间的代理地址和账密');
   await expect(setup).not.toContainText('Office A');
   await page.screenshot({ path: resolve(screenshots, 'workspace-onboarding.png'), fullPage: true });
   const button = (name: string) => setup.getByRole('button', { name, exact: true });
   await page.getByLabel('模拟网络场景').selectOption('auth');
   await button('测试出网').click();
   await expect(setup).toContainText('代理要求认证');
-  await expect(button('打开官方终端')).toBeDisabled();
+  await expect(button('打开官方终端')).toBeEnabled();
   await page.getByLabel('模拟网络场景').selectOption('ok');
   await button('测试出网').click();
   await expect(setup).toContainText('HTTP 200');
@@ -299,7 +305,7 @@ test('employee preview separates network, profile and authorization without real
   await button('创建窗口').click();
   await expect(setup).toContainText('已创建');
   await expect(button('创建窗口')).toBeDisabled();
-  await expect(button('打开官方终端')).toBeDisabled();
+  await expect(button('打开官方终端')).toBeEnabled();
   await setup.locator('.workspace-local summary').click();
   await button('检查本机接口').click();
   await expect(setup).toContainText('本机接口已响应');
@@ -307,7 +313,7 @@ test('employee preview separates network, profile and authorization without real
   await setup.getByLabel('窗口 ID', { exact: true }).fill('example');
   await button('打开指定窗口').click();
   await expect(setup).toContainText('已请求打开窗口');
-  await expect(button('打开官方终端')).toBeDisabled();
+  await expect(button('打开官方终端')).toBeEnabled();
   await setup.getByRole('checkbox').check();
   await button('打开官方终端').click();
   const guide = setup.locator('.terminal-login-guide');
@@ -324,11 +330,11 @@ test('employee preview separates network, profile and authorization without real
   await expect(setup.getByText('回到桌面端，点击「重新检查」确认登录')).toBeVisible();
   await expect(setup).toContainText('等待本人登录');
   await button('重新检查').click();
-  await expect(setup).toContainText('终端已登录 · 示例团队');
+  await expect(setup).toContainText('账号已登录 · 示例团队');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByLabel('员工与授权方式').selectOption('api');
-  await expect(setup).not.toContainText('RoxyBrowser');
+  await expect(setup).toContainText('RoxyBrowser');
   await expect(setup).not.toContainText('示例团队');
-  await expect(setup).toContainText('企业 API 已配置，未验证额度');
+  await expect(setup).toContainText('当前使用 API key');
 });

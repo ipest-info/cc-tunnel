@@ -263,10 +263,11 @@ export function WorkspaceSetup({
     connected &&
     !unknown &&
     account?.loggedIn &&
-    account.authMethod === 'claude.ai' &&
+    (account.authMethod === 'claude.ai' || account.authMethod === 'oauth_token') &&
     (!account.loginExpiresAt || Date.parse(account.loginExpiresAt) > Date.now())
   );
-  const authorized = signedIn;
+  const usingKey = connected && !unknown && account?.use === 'api-key';
+  const authorized = signedIn || usingKey;
   const failed =
     network?.status === 'failed' || (network?.status === 'reachable' && network.http === 407);
   async function perform(action: () => Promise<unknown>, error: string, checking = false) {
@@ -404,7 +405,7 @@ export function WorkspaceSetup({
               <button
                 type="button"
                 className="button secondary"
-                disabled={busy || !connected || (!confirmed && !signedIn)}
+                disabled={busy || !connected}
                 onClick={() => void perform(openTerminal, t('account:setup.terminalFailed'))}
               >
                 <SquareTerminal />
@@ -415,7 +416,6 @@ export function WorkspaceSetup({
             <details>
               <summary>{t('account:setup.verify')}</summary>
               <p>{t('account:setup.finish')}</p>
-              <p>{t('account:setup.sharedAccount')}</p>
             </details>
           </>
         </li>
@@ -424,13 +424,15 @@ export function WorkspaceSetup({
         <span role="status">
           {!connected || unknown || !account
             ? t('account:setup.unknown')
-            : signedIn
-              ? t('account:setup.signedIn', {
-                  name: account.organization || account.email || 'Claude Code',
-                })
-              : account.loggedIn
-                ? t('account:setup.unknown')
-                : t('account:setup.pending')}
+            : usingKey
+              ? t('account:setup.configured')
+              : signedIn
+                ? t('account:setup.signedIn', {
+                    name: account.organization || account.email || 'Claude Code',
+                  })
+                : account.loggedIn
+                  ? t('account:setup.unknown')
+                  : t('account:setup.pending')}
         </span>
         <button
           type="button"

@@ -233,6 +233,21 @@ test('switching cancels old history, ignores its late error and avoids duplicate
   assert.equal(client.pending.has(request.requestId), false);
 });
 
+test('legacy workspace rejections explain which service to upgrade and preserve the error code', async (ctx) => {
+  const { client, socket, sessions } = fixture(ctx);
+  for (const code of ['terminal_only', 'managed_account']) {
+    const result = client.request({ type: 'session.status', sessionId: sessions[0].id });
+    socket.message({
+      type: 'response',
+      requestId: socket.sent.at(-1).requestId,
+      ok: false,
+      code,
+      message: 'legacy failure',
+    });
+    await assert.rejects(result, { code, message: t('service:account.upgradeWorkspace') });
+  }
+});
+
 for (const type of [
   'session.status',
   'session.history',

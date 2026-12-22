@@ -112,13 +112,18 @@ test('in a terminal, cctun account offers what can be done, and asks before remo
   assert.notDeepEqual(fake.asked.at(-1), { type: 'account.apiKey.remove' });
 });
 
-test('managed workspaces show status but cannot change authorization', async () => {
-  const fake = service({ loggedIn: false, login: null, use: 'api-key' });
-  fake.workspace = { id: 'alice', mode: 'api-key' };
-  assert.equal((await run(fake, [], { input: terminal('') })).code, 0);
-  assert.equal((await run(fake, ['use', 'subscription'])).code, 1);
-  assert.deepEqual(
-    fake.asked.map((m) => m.type),
-    ['account.status', 'account.status'],
-  );
-});
+for (const mode of ['terminal', 'api-key']) {
+  test(`legacy ${mode} workspace supports interactive and scripted credential changes`, async () => {
+    const fake = service({
+      loggedIn: true,
+      login: null,
+      use: 'subscription',
+      apiKey: { hint: 'Wxyz' },
+    });
+    fake.workspace = { id: 'alice', mode };
+    assert.equal((await run(fake, [], { input: terminal('\r') })).code, 0);
+    assert.deepEqual(fake.asked.at(-1), { type: 'account.use', use: 'api-key' });
+    assert.equal((await run(fake, ['use', 'subscription'])).code, 0);
+    assert.deepEqual(fake.asked.at(-1), { type: 'account.use', use: 'subscription' });
+  });
+}

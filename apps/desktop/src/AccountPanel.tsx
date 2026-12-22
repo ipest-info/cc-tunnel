@@ -81,7 +81,7 @@ export default function AccountPanel({
   // Of the subscription sign-in; an API key may be used without one.
   const signedOut = state?.loggedIn === false;
   const usesToken = state?.authMethod === 'oauth_token';
-  const apiKeyUsed = workspace?.mode === 'api-key' || state?.use === 'api-key';
+  const apiKeyUsed = state?.use === 'api-key';
   // The plan's name as the service writes it (pro, max): shown capitalised, while the words around it stay as written.
   const plan = state?.subscriptionType ?? account?.subscriptionType;
   const [summary, setSummary] = useState<UsageSummary | null>(null);
@@ -127,17 +127,15 @@ export default function AccountPanel({
     <Page
       title={usageOnly ? t('account:usageTitle') : t('account:title')}
       label={usageOnly ? t('account:usageTitle') : t('account:infoTitle')}
-      intro={!usageOnly && !workspace && t('account:intro')}
+      intro={!usageOnly && t('account:intro')}
       actions={
-        !workspace && (
-          <IconButton
-            title={usageOnly ? t('account:refreshUsage') : t('account:refreshInfo')}
-            disabled={disabled}
-            onClick={refresh}
-          >
-            <RefreshCw className={refreshing ? 'spinning' : ''} />
-          </IconButton>
-        )
+        <IconButton
+          title={usageOnly ? t('account:refreshUsage') : t('account:refreshInfo')}
+          disabled={disabled}
+          onClick={refresh}
+        >
+          <RefreshCw className={refreshing ? 'spinning' : ''} />
+        </IconButton>
       }
     >
       {error && (
@@ -160,7 +158,7 @@ export default function AccountPanel({
           check={() => client.request({ type: 'account.status' })}
         />
       )}
-      {!usageOnly && !workspace && (
+      {!usageOnly && (
         <div className="card account-card">
           {state?.apiKey && <CredentialSwitch account={state} act={act} working={working} />}
           <div className="account-identity">
@@ -457,7 +455,7 @@ export default function AccountPanel({
           )}
         </div>
       )}
-      {!usageOnly && !workspace && (
+      {!usageOnly && (
         <>
           <div className="page-heading account-section-title">
             <h2>
@@ -555,7 +553,7 @@ export default function AccountPanel({
               (quota?.rateLimits ? t('account:quota.notProvided') : t('account:quota.waiting'))}
           </p>
         )}
-        {!apiKeyUsed && !workspace && (
+        {!apiKeyUsed && (
           <Row title={t('account:quota.poll')} detail={t('account:quota.pollDetail')}>
             <Switch
               label={t('account:quota.poll')}

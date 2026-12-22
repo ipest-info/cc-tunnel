@@ -53,8 +53,8 @@ function EmployeeDemo() {
                 setApi(e.target.value === 'api');
               }}
             >
-              <option value="terminal">Alice · Claude Code 终端</option>
-              <option value="api">Bob · 企业 API</option>
+              <option value="terminal">Alice · 个人订阅</option>
+              <option value="api">Bob · 个人 API key</option>
             </select>
           </label>
           <label>
@@ -79,7 +79,7 @@ function EmployeeDemo() {
           connected
           workspace={
             api
-              ? { id: 'bob', mode: 'api-key', network: 'direct' }
+              ? { id: 'bob', mode: 'api-key', network: 'proxy' }
               : { id: 'alice', mode: 'terminal', network: 'proxy' }
           }
           account={{
@@ -114,7 +114,7 @@ function EmployeeDemo() {
             setSigned(terminal);
             setNotice(
               api
-                ? '已模拟确认企业 API 配置。没有发起计费请求。'
+                ? '已模拟选择个人 API key。没有发起计费请求。'
                 : terminal
                   ? '登录状态已更新。实际使用时请核对组织，再自行验证模型。'
                   : '请先确认浏览器网络，再打开官方终端。',

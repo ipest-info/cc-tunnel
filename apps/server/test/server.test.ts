@@ -6,6 +6,7 @@ import { createServer as createHttpServer, get as httpGet } from 'node:http';
 import { connect as connectTcp } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
@@ -2106,57 +2107,74 @@ test('a managed workspace started from its environment opens its Web entry at th
 });
 
 for (const mode of ['terminal', 'api-key'] as const) {
-  test(`managed ${mode} workspace behaves like an independent server`, async (t) => {
-    const dataDir = mkdtempSync(join(tmpdir(), 'cctun-managed-'));
-    let close = async () => {};
-    t.after(async () => {
-      await close();
-      rmSync(dataDir, { recursive: true, force: true });
-    });
-    const workspace = { id: 'alice', mode, network: 'direct' as const };
-    const options = {
-      token,
-      dataDir,
-      workspace,
-      workspaceProbe: async () => ({ status: 'reachable' as const, http: 404, checkedAt: 1234 }),
-      claude: { executable: join(dataDir, 'unused') },
-      reverseProxy: true,
-      tunnel: { probe: async () => {} },
-      graceMs: 0,
-    };
-    const key = 'sk-ant-api03-' + 'x'.repeat(34);
-    if (mode === 'api-key') {
-      const { saveApiKey } = await import('../src/credentials.ts');
-      saveApiKey(dataDir, key);
-    }
-    const server = createProxyServer(options);
-    const client = new Client(await server.listen(0));
-    close = async () => {
-      client.socket.terminate();
-      await server.close();
-    };
-    const ready = await client.open();
-    assert.ok(ready.type === 'ready');
-    assert.deepEqual(ready.workspace, workspace);
-    assert.equal(ready.workspaceCheck, true);
-    assert.equal(ready.workspaceRoxy, undefined);
-    const checked = await client.request({ type: 'workspace.check' });
-    const report = await client.wait((m) => m.type === 'workspace.network');
-    assert.ok(checked.type === 'response' && checked.ok && report.type === 'workspace.network');
-    assert.equal(checked.requestId, report.requestId);
-    assert.deepEqual(report.result, { status: 'reachable', http: 404, checkedAt: 1234 });
+  test(
+    `managed ${mode} workspace behaves like an independent server`,
+    { skip: process.platform === 'win32' },
+    async (t) => {
+      const dataDir = mkdtempSync(join(tmpdir(), 'cctun-managed-'));
+      let close = async () => {};
+      t.after(async () => {
+        await close();
+        rmSync(dataDir, { recursive: true, force: true });
+      });
+      const workspace = { id: 'alice', mode, network: 'proxy' as const };
+      const options = {
+        token,
+        dataDir,
+        workspace,
+        workspaceProbe: async () => ({ status: 'reachable' as const, http: 404, checkedAt: 1234 }),
+        claude: {
+          executable: fileURLToPath(new URL('./fixtures/stand-in-cli.mjs', import.meta.url)),
+        },
+        reverseProxy: true,
+        tunnel: { probe: async () => {} },
+        graceMs: 0,
+      };
+      const key = 'sk-ant-api03-' + 'x'.repeat(34);
+      if (mode === 'api-key') {
+        const { saveApiKey } = await import('../src/credentials.ts');
+        saveApiKey(dataDir, key);
+      }
+      const server = createProxyServer(options);
+      const client = new Client(await server.listen(0));
+      close = async () => {
+        client.socket.terminate();
+        await server.close();
+      };
+      const ready = await client.open();
+      assert.ok(ready.type === 'ready');
+      assert.deepEqual(ready.workspace, workspace);
+      assert.equal(ready.workspaceCheck, true);
+      assert.equal(ready.workspaceRoxy, undefined);
+      const checked = await client.request({ type: 'workspace.check' });
+      const report = await client.wait((m) => m.type === 'workspace.network');
+      assert.ok(checked.type === 'response' && checked.ok && report.type === 'workspace.network');
+      assert.equal(checked.requestId, report.requestId);
+      assert.deepEqual(report.result, { status: 'reachable', http: 404, checkedAt: 1234 });
 
-    const created = await client.request({ type: 'server.session.create', title: 'setup' });
-    assert.ok(created.type === 'response' && created.sessionId);
-    const { sessionId } = created;
-    for (const command of [
-      { type: 'message.send', sessionId, text: 'test' },
-      { type: 'session.status', sessionId },
-      { type: 'queue.add', sessionId, itemId: randomUUID(), text: 'later' },
-    ]) {
-      const response = await client.request(command);
-      assert.ok(response.type === 'response');
-      assert.notEqual(response.code, 'terminal_only');
-    }
-  });
+      const created = await client.request({ type: 'server.session.create', title: 'setup' });
+      assert.ok(created.type === 'response' && created.sessionId);
+      const { sessionId } = created;
+      const status = await client.request({ type: 'session.status', sessionId });
+      assert.ok(status.type === 'response' && status.ok, JSON.stringify(status));
+      await client.event('native.capabilities');
+      const sent = await client.request({
+        type: 'message.send',
+        sessionId,
+        text: 'test',
+        scenario: 'chat',
+      });
+      assert.ok(sent.type === 'response' && sent.ok, JSON.stringify(sent));
+      const reply = await client.event('text.delta');
+      assert.ok(reply.type === 'session.event' && reply.event.payload.type === 'text.delta');
+      assert.match(reply.event.payload.text, /reply 1/);
+      const queued = await client.request({
+        type: 'queue.add',
+        sessionId,
+        itemId: randomUUID(),
+        text: 'later',
+      });
+      assert.ok(queued.type === 'response' && queued.ok, JSON.stringify(queued));
+    },
+  );
 }

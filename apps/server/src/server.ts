@@ -2352,7 +2352,10 @@ export function createProxyServer(options: ServerOptions) {
           peer.browser ||
           !peer.desktop
         )
-          throw new DomainError('workspace_unavailable', phrase('service:account.managed'));
+          throw new DomainError(
+            'workspace_unavailable',
+            phrase('service:account.workspaceUnavailable'),
+          );
         // Reply only to this connection. dispatch caches the acknowledgement, not this payload.
         const result = await options.roxy.read();
         if (peer.desktop && !peer.left)
@@ -2361,7 +2364,10 @@ export function createProxyServer(options: ServerOptions) {
       }
       case 'workspace.check':
         if (!checkNetwork || peer.browser)
-          throw new DomainError('workspace_unavailable', phrase('service:account.managed'));
+          throw new DomainError(
+            'workspace_unavailable',
+            phrase('service:account.workspaceUnavailable'),
+          );
         send(peer, {
           type: 'workspace.network',
           requestId: command.requestId,

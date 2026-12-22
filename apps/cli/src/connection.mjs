@@ -10,7 +10,10 @@ import { components } from './runtime.mjs';
 import { t, wordsOf } from './i18n.mjs';
 
 // What a frame of the service says: its phrase in cctun's language, or its text.
-const told = (message) => wordsOf(message.phrase ?? message.message, message.message);
+const told = (message) =>
+  message.code === 'terminal_only' || message.code === 'managed_account'
+    ? t('service:account.upgradeWorkspace')
+    : wordsOf(message.phrase ?? message.message, message.message);
 
 // The proxy for an address, as the desktop client gets it from the system, from the usual variables here. Only
 // HTTP CONNECT proxies are used; loopback and `no_proxy` addresses connect directly.
@@ -126,7 +129,6 @@ export class Service extends EventEmitter {
           this.serverDeviceId = message.serverDeviceId;
           this.version = message.version;
           this.update = message.update;
-          this.workspace = message.workspace;
           this.identity = message.identity;
           // A simulated service makes no model requests and counts none.
           this.adapter = message.adapter;

@@ -449,9 +449,7 @@ export async function openProxyBridge(
       if (message.type === 'ready') {
         const workspace = message.workspace;
         terminalWorkspace =
-          message.workspaceRoxy && workspace?.mode === 'terminal' && workspace.network === 'proxy'
-            ? workspace.id
-            : undefined;
+          message.workspaceRoxy && workspace?.network === 'proxy' ? workspace.id : undefined;
       }
       // Never forward the secret to the renderer, including late or unsolicited replies.
       if (message.type === 'workspace.roxy.proxy') {

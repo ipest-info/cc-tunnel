@@ -610,9 +610,12 @@ export class ProxyClient {
           request.reject(
             Object.assign(
               new Error(
-                message.phrase
-                  ? say(message.phrase, message.message)
-                  : (message.message ?? t('connection:requestFailed')),
+                // Older workspace containers can still reject otherwise valid personal operations.
+                message.code === 'terminal_only' || message.code === 'managed_account'
+                  ? t('service:account.upgradeWorkspace')
+                  : message.phrase
+                    ? say(message.phrase, message.message)
+                    : (message.message ?? t('connection:requestFailed')),
               ),
               { code: message.code },
             ),
