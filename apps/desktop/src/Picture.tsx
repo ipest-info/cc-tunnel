@@ -31,12 +31,14 @@ export function Picture({
   alt,
   link,
   title,
+  loading,
   onError,
 }: {
   src: string;
   alt: string;
   link?: string;
   title?: string;
+  loading?: 'lazy' | 'eager';
   onError?: () => void;
 }) {
   const t = useT();
@@ -50,7 +52,7 @@ export function Picture({
         data-link={link}
         onClick={() => setOpen(true)}
       >
-        <img src={src} alt={alt} onError={onError} />
+        <img src={src} alt={alt} loading={loading} onError={onError} />
       </button>
       {open && <PictureDialog src={src} alt={alt} onClose={() => setOpen(false)} />}
     </>

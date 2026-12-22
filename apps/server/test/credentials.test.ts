@@ -13,8 +13,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
-import { PROTOCOL_VERSION, serverMessageSchema } from '@cc-desk-tunnel/protocol';
-import type { ServerMessage } from '@cc-desk-tunnel/protocol';
+import { PROTOCOL_VERSION, serverMessageSchema } from '@cc-tunnel/protocol';
+import type { ServerMessage } from '@cc-tunnel/protocol';
 import { take } from './fixtures/wait.ts';
 import {
   API_KEY_VARIABLE,
@@ -160,7 +160,7 @@ test('a CLI started with the API key in use finds it through apiKeyHelper, with 
 
 test(
   'the account commands save, switch and remove an API key, which a restarted service keeps',
-  { skip: process.platform !== 'linux' && 'The native adapter is Linux only' },
+  { skip: process.platform === 'win32' },
   async (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'credentials-server-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -169,9 +169,10 @@ test(
     writeFileSync(cli, '#!/bin/sh\necho \'{"loggedIn":false,"authMethod":"none"}\'\nexit 1\n');
     chmodSync(cli, 0o755);
     const token = 'test-only-credentials-token';
-    const start = async () => {
+    const start = async (managed = false) => {
       const server = createProxyServer({
         token,
+        workspace: managed ? { id: 'alice', mode: 'terminal', network: 'proxy' } : undefined,
         dataDir: join(dir, 'data'),
         reverseProxy: true,
         tunnel: { probe: async () => {} },
@@ -227,7 +228,7 @@ test(
 
     service.socket.close();
     await service.server.close();
-    service = await start();
+    service = await start(true);
     const restored = await service.ask({ type: 'account.status' });
     assert.ok(restored.state?.type === 'account.state');
     assert.equal(restored.state.use, 'api-key');

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { ProxyClient, RequestInterruptedError } from '../src/client.ts';
-import { PROTOCOL_VERSION } from '@cc-desk-tunnel/protocol';
+import { PROTOCOL_VERSION } from '@cc-tunnel/protocol';
 import { conversation, transcript } from '../src/transcript.ts';
 import { t } from '../src/i18n.ts';
-import { createI18n } from '@cc-desk-tunnel/i18n';
+import { createI18n } from '@cc-tunnel/i18n';
 import { describe, duration, summarize } from '../src/activity.ts';
 import {
   describeSchedule,
@@ -231,6 +231,21 @@ test('switching cancels old history, ignores its late error and avoids duplicate
   assert.equal(client.state.error, null);
   assert.equal(client.state.history[b.id].loading, true);
   assert.equal(client.pending.has(request.requestId), false);
+});
+
+test('legacy workspace rejections explain which service to upgrade and preserve the error code', async (ctx) => {
+  const { client, socket, sessions } = fixture(ctx);
+  for (const code of ['terminal_only', 'managed_account']) {
+    const result = client.request({ type: 'session.status', sessionId: sessions[0].id });
+    socket.message({
+      type: 'response',
+      requestId: socket.sent.at(-1).requestId,
+      ok: false,
+      code,
+      message: 'legacy failure',
+    });
+    await assert.rejects(result, { code, message: t('service:account.upgradeWorkspace') });
+  }
 });
 
 for (const type of [

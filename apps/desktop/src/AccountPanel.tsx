@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { WorkspaceSetup } from './WorkspaceSetup.tsx';
 import {
   UserRound,
   RefreshCw,
@@ -16,8 +17,8 @@ import type {
   AccountQuota,
   NativeCapabilities,
   UsageSummary,
-} from '@cc-desk-tunnel/protocol';
-import { wordsText } from '@cc-desk-tunnel/i18n';
+} from '@cc-tunnel/protocol';
+import { wordsText } from '@cc-tunnel/i18n';
 import { localeOf, type T, useT } from './i18n.ts';
 import UsagePanel, { dollars, tokens } from './UsagePanel.tsx';
 import { quotaName } from './quota.ts';
@@ -47,6 +48,7 @@ export default function AccountPanel({
   disabled,
   error,
   refresh,
+  openTerminal,
   usageOnly = false,
   quotaUnavailable,
 }: {
@@ -58,10 +60,12 @@ export default function AccountPanel({
   disabled: boolean;
   error: string | null;
   refresh: () => void;
+  openTerminal?: () => Promise<void>;
   usageOnly?: boolean;
   quotaUnavailable?: string;
 }) {
   const t = useT();
+  const workspace = client.state.workspace;
   const account = capabilities?.account;
   const { quotaReads } = usePrefs();
   const [working, setWorking] = useState(false);
@@ -138,6 +142,21 @@ export default function AccountPanel({
         <p className="error-text" role="alert">
           {error}
         </p>
+      )}
+      {!usageOnly && workspace && (
+        <WorkspaceSetup
+          key={client.state.connectionId}
+          workspace={workspace}
+          probe={
+            client.state.workspaceCheck
+              ? async () => (await client.fetch({ type: 'workspace.check' })).result
+              : undefined
+          }
+          account={state}
+          openTerminal={openTerminal}
+          connected={client.state.status === 'connected'}
+          check={() => client.request({ type: 'account.status' })}
+        />
       )}
       {!usageOnly && (
         <div className="card account-card">

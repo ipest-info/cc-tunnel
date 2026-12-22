@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
@@ -12,7 +12,7 @@ import {
   MAX_FRAME_BYTES,
   TUNNEL_TARGETS,
   forwardTarget,
-} from '@cc-desk-tunnel/protocol';
+} from '@cc-tunnel/protocol';
 import { parseTarget } from './forward-rules.mjs';
 import { saveMcpClaudeNames } from './mcp-config.mjs';
 import { acquireMcpHub } from './mcp-hub.mjs';
@@ -97,6 +97,30 @@ export async function connectService(address, config, resolveProxy, route) {
     ...controlTlsOptions(config),
   });
 }
+// The `createConnection` of a WebSocket to the service: connectService's socket, handed to Node's HTTP client once
+// TLS stands. Node 24 fails a socket that already holds unread data when it is handed over, as an idle kept-alive one
+// would ("socket hang up"). Handed over at once, the socket is still in its handshake, and on a busy computer the
+// service's half of it has often arrived by then. Once the handshake is done, the service says nothing until the
+// request is sent. The handshake is held to the connection wait, as the TCP connection is.
+export function serviceConnection(address, config, resolveProxy, route) {
+  return (_options, created) => {
+    connectService(address, config, resolveProxy, route).then((socket) => {
+      const failed = (error) => {
+        socket.destroy();
+        created(error);
+      };
+      socket.setTimeout(connectionWaits(config.waits).connect, () =>
+        failed(new Error('Connection timed out')),
+      );
+      socket.once('error', failed);
+      socket.once('secureConnect', () => {
+        socket.setTimeout(0);
+        socket.off('error', failed);
+        created(null, socket);
+      });
+    }, created);
+  };
+}
 // An HTTPS GET carrying the service token. A pinned certificate is checked once the connection stands and before
 // the request, and with it the token, is written to it.
 export async function authorizedGet(address, config, path, token, resolveProxy) {
@@ -151,7 +175,7 @@ export async function openProxyBridge(
   let carried = false;
   // The forwards this connection offers, by the target a stream names: `binaries.forwards()` gives them, each an
   // ID, a port on the service's loopback and the address here it reaches, while forwarding is on. A program that
-  // gives none (a command of ccdt) offers nothing. Offered once the channel is ready, and again by `offerForwards`.
+  // gives none (a command of cctun) offers nothing. Offered once the channel is ready, and again by `offerForwards`.
   let reachable = new Map();
   function offerForwards() {
     if (!binaries.forwards || !carried || pair?.remote.readyState !== WebSocket.OPEN) return;
@@ -172,8 +196,8 @@ export async function openProxyBridge(
     );
   }
   // Local MCP hub used while this connection carries the execution channel. Resident programs (the desktop
-  // main process and `ccdt online`) own the hub lifecycle and pass `{ hub }` or `{ getHub }` so bridge
-  // reconnects borrow the same hub without restarting stateful upstreams; short-lived `ccdt` commands pass
+  // main process and `cctun online`) own the hub lifecycle and pass `{ hub }` or `{ getHub }` so bridge
+  // reconnects borrow the same hub without restarting stateful upstreams; short-lived `cctun` commands pass
   // `{ base, eager: false }` so this bridge leases and releases it on its own. Only wire-safe summaries from
   // `getOffer()` leave the device — never `getStatuses()`.
   let mcpLease;
@@ -198,7 +222,7 @@ export async function openProxyBridge(
     mcpOfferTimer = setTimeout(offerMcps, binaries.mcpOfferDebounceMs ?? 200);
     mcpOfferTimer.unref?.();
   }
-  // Client-held background services owned by the resident desktop process or `ccdt online` across reconnects.
+  // Client-held background services owned by the resident desktop process or `cctun online` across reconnects.
   let bgManager;
   let unsubBg;
   let lastBgOffer;
@@ -230,6 +254,8 @@ export async function openProxyBridge(
   let pair;
   // Kept for the installer download, which uses the same secret and certificate check as the connection.
   let token = '';
+  let terminalWorkspace;
+  let proxyRequest;
   let release;
   let webUrl = null;
   let closed = false;
@@ -253,12 +279,7 @@ export async function openProxyBridge(
     const route = { proxy: null };
     const remote = new WebSocket(address, {
       // Node's HTTP client also takes the connection through this callback once it is ready.
-      createConnection: (_options, created) => {
-        connectService(address, config, binaries.resolveProxy, route).then(
-          (socket) => created(null, socket),
-          created,
-        );
-      },
+      createConnection: serviceConnection(address, config, binaries.resolveProxy, route),
     });
     pair = {
       local,
@@ -315,12 +336,7 @@ export async function openProxyBridge(
           handshakeTimeout: waits.connect,
           // SSH traffic is already encrypted and does not compress.
           perMessageDeflate: false,
-          createConnection: (_options, created) => {
-            connectService(address, config, binaries.resolveProxy).then(
-              (socket) => created(null, socket),
-              created,
-            );
-          },
+          createConnection: serviceConnection(address, config, binaries.resolveProxy),
         });
         channel.once('error', (error) => {
           channel.terminate();
@@ -387,6 +403,7 @@ export async function openProxyBridge(
       try {
         const message = JSON.parse(raw.toString('utf8'));
         if (
+          message.type?.startsWith('workspace.roxy.') ||
           message.type?.startsWith('tunnel.') ||
           message.type?.startsWith('mcp.') ||
           message.type === 'bg.offer' ||
@@ -398,7 +415,7 @@ export async function openProxyBridge(
           leaving = true;
           return;
         }
-        // A connection whose computer has its execution channel by another, `ccdt online`, asks for none.
+        // A connection whose computer has its execution channel by another, `cctun online`, asks for none.
         if (message.type === 'auth') {
           message.tunnel = config.tunnel !== false;
           token = String(message.token);
@@ -429,6 +446,20 @@ export async function openProxyBridge(
         fail(phrase('desktop:bridge.badServiceMessage'));
         return;
       }
+      if (message.type === 'ready') {
+        const workspace = message.workspace;
+        terminalWorkspace =
+          message.workspaceRoxy && workspace?.network === 'proxy' ? workspace.id : undefined;
+      }
+      // Never forward the secret to the renderer, including late or unsolicited replies.
+      if (message.type === 'workspace.roxy.proxy') {
+        if (proxyRequest?.id === message.requestId && !closed) proxyRequest.result = message.result;
+        return;
+      }
+      if (message.type === 'response' && proxyRequest?.id === message.requestId) {
+        proxyRequest.finish(message.ok ? proxyRequest.result : undefined);
+        return;
+      }
       if (message.type === 'web.settings.state')
         webUrl = message.values.enabled ? (message.values.url ?? null) : null;
       if (message.type === 'ready' || message.type === 'projects') reportRemotes(message.projects);
@@ -443,7 +474,7 @@ export async function openProxyBridge(
           try {
             saveMcpClaudeNames(mcpBase, address.href, names);
           } catch {
-            /* Best-effort cache for `ccdt mcp get`. */
+            /* Best-effort cache for `cctun mcp get`. */
           }
         }
       }
@@ -462,7 +493,7 @@ export async function openProxyBridge(
                 ok: false,
                 code: 'spawn_failed',
                 message:
-                  'No resident client (desktop client or ccdt online) is running on that computer to hold background services.',
+                  'No resident client (desktop client or cctun online) is running on that computer to hold background services.',
               }),
             );
           }
@@ -506,10 +537,10 @@ export async function openProxyBridge(
         const startSsh = binaries.startSsh ?? startLocalSsh;
         current.preparing = startSsh(
           message.connectionId,
-          // A command the service runs here knows which service it is, as `ccdt mcp` does to open what it adds to it.
+          // A command the service runs here knows which service it is, as `cctun mcp` does to open what it adds to it.
           {
             ...binaries,
-            environment: { ...binaries.environment, CC_DESK_TUNNEL_SERVICE: address.href },
+            environment: { ...binaries.environment, CC_TUNNEL_SERVICE: address.href },
           },
           current.controller.signal,
           fail,
@@ -605,6 +636,7 @@ export async function openProxyBridge(
     if (closing) return closing;
     if (pair && !notify) log('Connection closed from this client.');
     closed = true;
+    proxyRequest?.finish();
     closing = (async () => {
       pair?.controller.abort();
       pair?.local.close();
@@ -665,7 +697,7 @@ export async function openProxyBridge(
     if (process.platform !== 'win32') throw failure('desktop:upgrade.unsupported');
     if (!release || !token) throw failure('desktop:download.noInstaller');
     const expected = release;
-    const target = join(directory, `CC-Desk-Tunnel-Setup-${expected.version}-x64.exe`);
+    const target = join(directory, `CC-Tunnel-Setup-${expected.version}-x64.exe`);
     const seconds = Math.round(stall / 1000);
     // `reason` is a phrase, or what a failure from elsewhere said.
     const failed = (reason) => failure('desktop:download.serverFailed', { reason }, { told: true });
@@ -767,6 +799,30 @@ export async function openProxyBridge(
     url: `ws://127.0.0.1:${server.address().port}/bridge/${nonce}`,
     close,
     downloadInstaller,
+    // Only a confirmed native action may request the proxy from this live desktop session.
+    async workspaceProxy(id) {
+      if (
+        !binaries.desktop ||
+        closed ||
+        leaving ||
+        proxyRequest ||
+        !id ||
+        id !== terminalWorkspace ||
+        pair?.remote.readyState !== WebSocket.OPEN
+      )
+        return;
+      return new Promise((resolve) => {
+        const requestId = randomUUID();
+        const finish = (value) => {
+          clearTimeout(timer);
+          proxyRequest = undefined;
+          resolve(closed || leaving ? undefined : value);
+        };
+        const timer = setTimeout(() => finish(), 10000);
+        proxyRequest = { id: requestId, finish };
+        pair.remote.send(JSON.stringify({ type: 'workspace.roxy.get', requestId }));
+      });
+    },
     openFiles,
     webUrl: () => (closed ? null : webUrl),
     // The installer the service last announced, if any.

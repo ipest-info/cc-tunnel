@@ -2,15 +2,18 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { hostname } from 'node:os';
 import { WebSocket } from 'ws';
-import { PROTOCOL_VERSION } from '@cc-desk-tunnel/protocol';
+import { PROTOCOL_VERSION } from '@cc-tunnel/protocol';
 // The desktop client's connection: the same certificate checks, execution channel and SSH server for Claude's
 // commands. It relays a local WebSocket to the service, as it does for the desktop page.
 import { openProxyBridge } from '../../desktop/electron/proxy-bridge.mjs';
 import { components } from './runtime.mjs';
 import { t, wordsOf } from './i18n.mjs';
 
-// What a frame of the service says: its phrase in ccdt's language, or its text.
-const told = (message) => wordsOf(message.phrase ?? message.message, message.message);
+// What a frame of the service says: its phrase in cctun's language, or its text.
+const told = (message) =>
+  message.code === 'terminal_only' || message.code === 'managed_account'
+    ? t('service:account.upgradeWorkspace')
+    : wordsOf(message.phrase ?? message.message, message.message);
 
 // The proxy for an address, as the desktop client gets it from the system, from the usual variables here. Only
 // HTTP CONNECT proxies are used; loopback and `no_proxy` addresses connect directly.
@@ -41,7 +44,7 @@ export function proxyFor(url, env = process.env) {
 // it; `lost` tells a fault on the way from an end asked for.
 export class Service extends EventEmitter {
   // Without `tunnel` the connection opens no execution channel: commands reach this computer by another of its
-  // connections, `ccdt online`'s, or this one is for no session at all. `forwards`, where given, are the user's
+  // connections, `cctun online`'s, or this one is for no session at all. `forwards`, where given, are the user's
   // forwards the channel offers (see forward-rules.mjs).
   static async connect({
     url,
@@ -136,6 +139,7 @@ export class Service extends EventEmitter {
             Object.assign(new Error(told(message)), {
               code: message.code,
               service: message.service,
+              protocol: message.protocol,
               phrase: message.phrase,
             }),
           );
@@ -200,9 +204,9 @@ export class Service extends EventEmitter {
       this.on('message', check);
     });
   }
-  // ccdt never tells the service it is leaving (`leave`). When ccdt is this computer's last connection, a leave ends
+  // cctun never tells the service it is leaving (`leave`). When cctun is this computer's last connection, a leave ends
   // all the service keeps of this computer's while it is away, such as a desktop run waiting for the desktop client
-  // to reconnect, or the terminal of another ccdt window that lost its connection. The terminal ccdt shows is ended
+  // to reconnect, or the terminal of another cctun window that lost its connection. The terminal cctun shows is ended
   // by asking for it (`terminal.close`); anything else is kept for the usual while, as after a fault on the way.
   end(lost) {
     if (this.ended) return;

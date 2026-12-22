@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { workspaceSchema } from '@cc-tunnel/protocol';
+import { roxyExchange } from './workspace-roxy.ts';
 import type { ServerOptions } from './server.ts';
 
 function port(value: string | undefined, fallback: number, name: string) {
@@ -40,7 +42,29 @@ export function environmentConfig(env: NodeJS.ProcessEnv, defaultDataDir: string
     throw new Error('Invalid PROXY_GRACE_SECONDS');
   if (native && !reverseProxy && (!env.PROXY_TLS_CERT || !env.PROXY_TLS_KEY))
     throw new Error('Direct mode requires PROXY_TLS_CERT and PROXY_TLS_KEY.');
+  const managed = env.PROXY_WORKSPACE_ID !== undefined;
+  if (managed && !native) throw new Error('Managed workspaces require the claude-code adapter.');
+  if (managed && !(env.HTTPS_PROXY || env.https_proxy))
+    throw new Error('Managed workspaces require an outbound proxy.');
+  const workspace = managed
+    ? workspaceSchema.parse({
+        id: env.PROXY_WORKSPACE_ID,
+        // Managed workspaces are independent CC Tunnel servers. The legacy mode field is
+        // retained in the public shape for old manifests, but it no longer restricts the client.
+        mode: 'terminal',
+        network: 'proxy',
+      })
+    : undefined;
   const options: ServerOptions = {
+    workspace,
+    ...(workspace &&
+    reverseProxy &&
+    env.PROXY_MANAGED_WEB === '1' &&
+    env.HTTPS_PROXY === 'http://egress-only:3128'
+      ? { roxy: roxyExchange() }
+      : {}),
+    // Read here, with the other settings: the service's variables are cleared before the server is made.
+    managedWeb: !!workspace && reverseProxy && env.PROXY_MANAGED_WEB === '1',
     token: env.PROXY_TOKEN ?? '',
     dataDir: resolve(env.PROXY_DATA_DIR ?? defaultDataDir),
     host: env.PROXY_HOST ?? (native && !reverseProxy ? '0.0.0.0' : '127.0.0.1'),
@@ -66,9 +90,9 @@ export function environmentConfig(env: NodeJS.ProcessEnv, defaultDataDir: string
       : undefined,
   };
   // Releases are followed only by a real service; the entry script of the image says where programs and runtime are.
-  if (native && env.PROXY_RELEASE_REPO !== 'none')
+  if (native && !managed && env.PROXY_RELEASE_REPO !== 'none')
     options.updates = {
-      repository: env.PROXY_RELEASE_REPO ?? 'ipest-info/cc-desk-tunnel',
+      repository: env.PROXY_RELEASE_REPO ?? 'ipest-info/cc-tunnel',
       token: env.PROXY_RELEASE_TOKEN || undefined,
       programDir:
         env.PROXY_PROGRAM_DIR && env.PROXY_RUNTIME_DIR ? env.PROXY_PROGRAM_DIR : undefined,
