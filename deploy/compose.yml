@@ -8,6 +8,14 @@ services:
       - "${CONTROL_BIND:-0.0.0.0}:${CONTROL_PORT:-8787}:8787"
     volumes:
       - "${DATA_DIR:?Specify the initialized data directory in .env}:/data:Z"
+    # Self-hosted installs may append authenticated HTTP(S)_PROXY values to the private
+    # docker.env on the server. Empty values are omitted by Compose and preserve the
+    # existing direct installation behavior.
+    environment:
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      http_proxy: ${http_proxy:-}
+      https_proxy: ${https_proxy:-}
     security_opt:
       - no-new-privileges:true
     cap_drop:
