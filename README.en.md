@@ -103,10 +103,14 @@ sudo cat /run/cctun-admin/admin-url
 ### Provision an employee
 
 1. **Select a host.** Use the local server or open 服务器管理, add the deployment public key to the remote account’s `authorized_keys`, verify its Ed25519 host key, test SSH and sync the image. Use Linux hosts of the same architecture with Docker, Compose v2 and root or non-interactive sudo.
-2. **Create the workspace.** Under 工作空间管理 → 新增工作空间, set the ID, server, port, mode, resource limits and an HTTP or HTTPS proxy with an explicit port. Both the proxy username and password are required. You can paste a proxy URL containing both. Prefer HTTPS to protect Basic credentials in transit. No separate RoxyBrowser proxy entry is required. The server cannot be changed in place.
+2. **Create the workspace.** Under 工作空间管理 → 新增工作空间, set the ID, server, port, task concurrency and an HTTP or HTTPS proxy with an explicit port. Both the proxy username and password are required. You can paste a proxy URL containing both. Prefer HTTPS to protect Basic credentials in transit. No separate RoxyBrowser proxy entry is required. The server cannot be changed in place.
 3. **Prepare access and start the instance.** Alice uses `terminal` and signs in later. For Bob’s `api-key` workspace, use a secret manager to write his single-line key to `/srv/cctun-workspaces/keys/bob` with mode `0600` before first provisioning. Under 工作空间管理, click Provision / Retry (开通 / 重试) and wait for Healthy (服务健康).
 4. **Assign access.** In 用户管理, send a one-time invitation valid for 24 hours. Each employee may have zero or more workspaces. Each workspace has a single employee owner. Removing a grant stops the affected workspace and rotates its service token.
 5. **Connect.** Employees can retrieve their WSS URL and token under 我的工作空间 → 客户端参数 or open the CCTUN web login. Configure DNS, TLS and reverse proxy routing on each node only for independent subdomains. For legacy workspaces, sync the updated image to remote nodes, stop the instance, enter the proxy credentials, apply the configuration, resume and test connectivity.
+
+**Console security.** Administrators, auditors and employees can open 账号安全 to verify their password, enroll an authenticator and save a single-use recovery code. This is separate from workspace and Claude sign-in.
+
+**Host alerts.** Workspaces no longer have CPU or memory caps. The console samples local and SSH hosts every minute. Memory at 90%, three consecutive CPU readings at or above 90%, or three failed samples open an incident. Administrators can set up optional DingTalk notifications in 服务器告警. Recreate existing containers to remove old caps; see the [operations guide](deploy/enterprise/README.md#服务器告警) (in Chinese).
 
 **Shared proxies.** Enter the same endpoint manually or select 复用已有工作空间代理 to copy another workspace’s saved proxy and credentials. The editor previews the new count. The list counts bindings by scheme, hostname and port, including disabled and unprovisioned workspaces. A copy is independent: editing or deleting the source does not change other workspaces. Update each copy after a provider password rotation.
 
@@ -141,7 +145,7 @@ The workspace proxy handles outbound traffic from the server. The RoxyBrowser pr
 
 | Situation | What to do |
 | --- | --- |
-| Proxy, CPU or memory change | Save the change, then stop, apply and resume each instance individually. Stopping interrupts tasks. The proxy check samples one healthy workspace with the current configuration. Test the browser separately |
+| Proxy or task concurrency change | Save the change, then stop, apply and resume each instance individually. Stopping interrupts tasks. The proxy check samples one healthy workspace with the current configuration. Test the browser separately |
 | Cost review | Usage (用量统计) groups requests and tokens by UTC calendar month. Company API estimates trigger in-console alerts at 80% and 100% of the employee’s budget. Budget changes take effect immediately. Tasks continue. Set hard limits with the model provider and use its invoice for reconciliation |
 | Review changes | Audit log (审计日志) shows the 100 most recent console events. Verify the actual state for any unconfirmed result (结果待确认). Independent CLI operations are outside this log. Back it up separately |
 | Offboarding | Disable console access, stop and verify the instance, remove its gateway route and rotate service tokens or revoke keys and seats as appropriate. Disabling the console account alone leaves the workspace running |
@@ -169,7 +173,7 @@ npm run fleet -- demo
 3. **Provider** — Verify the customer ID, node ID and public key through a trusted channel, then select Register node (登记节点). Registration establishes a reporting relationship. The customer can deliver signed files manually or use `receive` and `watch` for scheduled reporting. Between hosts, forward only `POST /v1/heartbeat` through a restricted HTTPS endpoint. See [signing, import and reporting](deploy/enterprise/fleet.md) (in Chinese).
 4. **Read-only operators** — Once the customer has a registered node, run `npm run fleet -- view "$HOME/cctun-provider" org-01` to start a local node view scoped to that customer. It omits customer profiles and change history. Both the management and viewing URLs contain access credentials. Keep them private.
 
-Reports include customer and node IDs, sampling time, workspace and sample counts, host CPU and memory capacity, total configured quotas and a signature. Employee lists, chats and model credentials stay with the customer. The signature verifies origin and integrity. The file is unencrypted, so use a secure channel.
+Reports include customer and node IDs, sampling time, workspace and sample counts, host CPU and memory capacity and a signature. Employee lists, chats and model credentials stay with the customer. The signature verifies origin and integrity. The file is unencrypted, so use a secure channel.
 
 **Why does the console say “at least 10 / 8 seats”?** One node has reported ten workspaces and a second node’s summary is over 15 minutes old. The dashboard counts only fresh reports, flags the missing data and shows at least two seats over the allowance. Counts include disabled and unprovisioned workspaces in the manifest. These seats track the service contract independently of Claude accounts, subscriptions and the number of users online.
 
