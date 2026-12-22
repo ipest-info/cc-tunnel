@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { AccountState, Workspace, WorkspaceNetwork } from '@cc-tunnel/protocol';
 import { localeOf, useT } from './i18n.ts';
+import { Picture } from './Picture.tsx';
 
 // Use the same redacted images as the offline guide. Server-only builds omit the
 // desktop toolkit, so the instructions must also work without these assets.
@@ -37,7 +38,7 @@ function TerminalLoginGuide() {
             <figcaption>
               {index + 1}. {text}
             </figcaption>
-            {src && <img src={src} alt={text} loading="lazy" />}
+            {src && <Picture src={src} alt={text} loading="lazy" />}
           </figure>
         );
       })}

@@ -264,6 +264,20 @@ for (const mode of ['terminal', 'api-key'] as const) {
   });
 }
 
+test('employee login screenshots enlarge without leaving the current step', async ({ page }) => {
+  await page.goto('/workspace-demo.html');
+  const guide = page.locator('.terminal-login-guide');
+  await guide.locator('summary').click();
+  const thumbnail = guide.locator('img').first();
+  await thumbnail.click();
+  const preview = page.getByRole('dialog').locator('img');
+  await expect(preview).toHaveAttribute('src', (await thumbnail.getAttribute('src'))!);
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await expect(thumbnail).toBeVisible();
+  expect(page.context().pages()).toHaveLength(1);
+});
+
 test('employee preview separates network, profile and authorization without real credentials', async ({
   page,
 }) => {
