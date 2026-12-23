@@ -26,6 +26,7 @@ usage() {
   manage.sh from-source                       改为用这里的源码在本机构建镜像，不再跟随发布（install-source.sh 用）
   manage.sh client INSTALLER_EXE              向连接的客户端提供一个 Windows 安装包
   manage.sh token [SECRET]                    更换服务凭据（省略时随机生成）并重启
+  manage.sh web [on|off]                      启用或关闭网页版并重启；省略时只显示状态
   manage.sh release-token [FILE]              保存跟随发布用的只读 GitHub 令牌（省略：删除）
   manage.sh backup [FILE|DIRECTORY]            把全部数据存成一个 .tar.gz（默认：当前目录下带日期的文件）
   manage.sh restore BACKUP [--yes]            用备份替换这套部署的数据，替换前先另存
@@ -59,6 +60,7 @@ Usage:
   manage.sh from-source                       build the image here from these sources, follow no releases (for install-source.sh)
   manage.sh client INSTALLER_EXE              offer a Windows installer to connected clients
   manage.sh token [SECRET]                    replace the service token (random when omitted) and restart
+  manage.sh web [on|off]                      turn browser access on or off and restart; alone, show its state
   manage.sh release-token [FILE]              save a read-only GitHub token for following releases (none: remove)
   manage.sh backup [FILE|DIRECTORY]            save all data in one .tar.gz (default: a dated file here)
   manage.sh restore BACKUP [--yes]            replace this deployment's data with a backup, saving it first
@@ -286,7 +288,23 @@ ask() {
   read -r -p "$prompt${default:+ [$default]}: " answer
   printf '%s' "${answer:-$default}"
 }
-# Everything the Windows client and the administrator need after an install or upgrade.
+web_url() { local url="${CONNECTION_URL#wss://}"; printf 'https://%s' "${url%ws}"; }
+# Whether the page opens at the default address. A domain or path set in the desktop client moves it elsewhere.
+web_open() {
+  local url host scheme=https
+  url="$(web_url)"; host="${url#https://}"; host="${host%/}"
+  [[ "$MODE" != nginx ]] || scheme=http
+  [[ "$(curl -sk -m 5 -o /dev/null -w '%{http_code}' -H "Host: $host" "$scheme://127.0.0.1:$CONTROL_PORT/" 2>/dev/null)" = 200 ]]
+}
+web_state() {
+  if web_open; then
+    say "  网页版     $(web_url)" "  Browser access                   $(web_url)"
+  else
+    say "  网页版     默认地址未启用（启用：sudo $(self) web on）" \
+      "  Browser access                   not on at the default address (turn on: sudo $(self) web on)"
+  fi
+}
+# Everything the client and the administrator need after an install or upgrade.
 summary() {
   local id fingerprint port state
   fingerprint="$(t "留空（按 CA 与域名校验）" "leave empty (checked against the CA and the domain)")"
@@ -304,6 +322,7 @@ summary() {
   say "  证书指纹   $fingerprint" "  Service certificate fingerprint  $fingerprint"
   say "  服务凭据   $(sed -n "s/^PROXY_TOKEN='\(.*\)'$/\1/p" "$DATA_DIR/config/service.env")" \
     "  Service token                    $(sed -n "s/^PROXY_TOKEN='\(.*\)'$/\1/p" "$DATA_DIR/config/service.env")"
+  web_state
   say "服务器" "Server"
   say "  入口模式   $MODE" "  Entry mode                       $MODE"
   say "  需放行端口 $port" "  Port to open                     $port"
@@ -313,8 +332,8 @@ summary() {
   say "下一步" "Next"
   say "  1. 云防火墙只放行上面“需放行端口”一项；本项目不需要其他入站端口。" \
     "  1. Open only the “Port to open” above in the cloud firewall; this project needs no other inbound port."
-  say "  2. Windows 客户端填入服务地址、指纹和凭据并连接。" \
-    "  2. Enter the service address, fingerprint and token in the Windows client and connect."
+  say "  2. 在客户端填入服务地址、指纹和凭据并连接。" \
+    "  2. Enter the service address, fingerprint and token in the client and connect."
   say "  3. 在客户端账号页登录 Claude 账号。" "  3. Sign in to Claude on the client’s Account page."
   say "  使用第三方 API 时编辑 $DATA_DIR/config/provider.json 后执行 sudo $(self) restart。" \
     "  For a third-party API, edit $DATA_DIR/config/provider.json, then run sudo $(self) restart."
@@ -362,7 +381,7 @@ case "$command" in
       [[ "$detected" =~ ^[0-9.]+$ ]] || detected="$(hostname -I 2>/dev/null | awk '{print $1}')"
       # Each answer is checked as it is given and asked again, not after all the questions.
       while :; do
-        host="$(host_of "$(ask "$(t "Windows 能访问到的公网 IP 或域名" "Public IP or domain name that Windows can reach")" "$detected")")"
+        host="$(host_of "$(ask "$(t "这台服务器的公网 IP 或域名" "Public IP or domain name of this server")" "$detected")")"
         valid_host "$host" && break
         say "“${host}”不是 IPv4 地址或域名：只填地址本身，不带 https://、端口和路径；中文域名填 xn-- 开头的形式；暂不支持 IPv6。" \
           "“${host}” is not an IPv4 address or a domain name: enter the address alone, without https://, a port or a path; an internationalized domain in its xn-- form. IPv6 is not supported yet." >&2
@@ -442,8 +461,8 @@ case "$command" in
       esac
       shift 2
     done
-    valid_host "$HOST" || fail "--host 需要 Windows 能访问到的 IPv4 地址或域名（暂不支持 IPv6）。" \
-      "--host needs an IPv4 address or DNS name reachable by Windows (no IPv6 yet)."
+    valid_host "$HOST" || fail "--host 需要客户端能访问到的 IPv4 地址或域名（暂不支持 IPv6）。" \
+      "--host needs an IPv4 address or DNS name that clients can reach (no IPv6 yet)."
     [[ "$MODE" =~ ^(fingerprint|certificate|nginx)$ ]] || fail "--mode 只能是 fingerprint、certificate 或 nginx。" "Invalid mode."
     valid_port "$CONTROL_PORT" || fail "端口应在 1024 到 65535 之间。" "The port must be 1024..65535."
     [[ "$DATA_DIR" = /* && "$DATA_DIR" != / && "$DATA_DIR" != "$HOME" ]] \
@@ -596,6 +615,28 @@ case "$command" in
     service_var PROXY_TOKEN "$TOKEN"
     if running; then dc restart; wait_healthy; fi
     summary ;;
+  web)
+    # The service takes the request when it starts. The setting in the desktop client stays the same one.
+    [[ $# -le 1 && "${1:-on}" =~ ^(on|off)$ ]] || fail "用法：web [on|off]" "Usage: web [on|off]"
+    if [[ $# = 1 ]]; then
+      [[ -d "$DATA_DIR/state" ]] || fail "没有服务数据目录 $DATA_DIR/state。" "No service data in $DATA_DIR/state."
+      printf '%s\n' "$1" > "$DATA_DIR/state/web.request"
+      [[ "$(id -u)" != 0 ]] || chown 1000:1000 "$DATA_DIR/state/web.request"
+      if ! running; then
+        say "已保存，服务下次启动时生效。" "Saved; it applies when the service next starts."
+        exit
+      fi
+      dc restart; wait_healthy
+      if [[ "$1" = off ]]; then say "网页版已关闭。" "Browser access is off."; exit; fi
+    fi
+    web_state
+    if [[ "${1:-}" = on ]]; then
+      say "用服务凭据登录。建议在桌面客户端“设置 → 浏览器访问”开启两步验证。" \
+        "Sign in with the service token. Two-step verification is recommended: Settings → Browser access in the desktop client."
+      [[ "$MODE" != nginx ]] || say "还需要在 nginx 里转发网页，见 docs/server-web.md。" \
+        "nginx must also forward the page; see docs/server-web.md."
+    fi
+    ;;
   release-token)
     # Read-only access to the releases of a private repository; without an argument the token is removed.
     [[ $# -le 1 ]] || fail "最多指定一个令牌文件。" "Specify at most one token file."

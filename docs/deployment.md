@@ -24,7 +24,7 @@ Node.js、Claude Code、Agent SDK 均为固定版本（见 `scripts/install-linu
 
 `--control-port` 可改，nginx 公网端口由既有服务决定。无需 UDP、Windows 入站规则或公开随机 SSH 端口；暂不支持 IPv6 配置。业务双向控制、`cctun` 的终端均走 WSS，没有 REST 业务会话 / 配置 / 上传接口。无认证的 `GET /health` 只返回状态、协议版本和适配器类型；`GET /client/installer` 凭服务凭据下载客户端安装包。这两个入口和桌面 `/ws` 不受 Web 开关、域名或子路径设置影响。
 
-Web 首次默认关闭，由桌面设置启用，选择保存在服务端，重启后保持。启用后，在同一端口增加页面、静态资源、登录 / 退出 / 登录状态 HTTP 接口，以及单独的浏览器 WebSocket；未启用或不匹配的 Web 路径返回 404。不新增 Docker 端口映射，也不提供公网明文 HTTP 开关，详见[浏览器访问](server-web.md)。服务端自身只向外访问 GitHub 的发布接口（查询版本、下载程序包与安装包）和升级时的 npm 仓库，可用 `PROXY_RELEASE_REPO='none'` 关闭。
+Web 首次默认关闭，由桌面设置或服务器上的 `sudo cc-tunnel web on` 启用，选择保存在服务端，重启后保持。启用后，在同一端口增加页面、静态资源、登录 / 退出 / 登录状态 HTTP 接口，以及单独的浏览器 WebSocket；未启用或不匹配的 Web 路径返回 404。不新增 Docker 端口映射，也不提供公网明文 HTTP 开关，详见[浏览器访问](server-web.md)。服务端自身只向外访问 GitHub 的发布接口（查询版本、下载程序包与安装包）和升级时的 npm 仓库，可用 `PROXY_RELEASE_REPO='none'` 关闭。
 
 服务器防火墙放行了全部端口时，执行通道的 SSH 端口依然无法从外部访问，本项目对外的仍只有控制端口，安全取决于服务凭据；但这会把服务器上的其他服务（例如它自己的 SSH）暴露出去，建议只放行需要的端口。
 

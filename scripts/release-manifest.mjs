@@ -23,6 +23,7 @@ export const releaseFiles = (version) => [
   `cctun-${version}-linux-arm64.tar.gz`,
   `cctun-${version}-mac-arm64.tar.gz`,
   `cctun-${version}-mac-x64.tar.gz`,
+  `CCTUN-${version}-ios-arm64.ipa`,
   'install.sh',
   'install-cctun.sh',
   'install-cctun.ps1',
