@@ -6004,26 +6004,6 @@ dialog:has(.cctun-dialog) {
   margin: 14px 0;
   line-height: 1.6;
 }
-.workspace-local[open] {
-  background: var(--surface-2);
-  padding: 12px;
-  border-radius: 10px;
-}
-.workspace-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
-}
-.workspace-fields label {
-  align-items: stretch;
-  flex-direction: column;
-  margin: 0;
-}
-.workspace-fields input {
-  width: 100%;
-  min-width: 0;
-}
 .workspace-setup .muted {
   color: var(--muted);
   font-size: 12px;
@@ -6033,35 +6013,4 @@ dialog:has(.cctun-dialog) {
   height: auto;
   white-space: normal;
   min-height: 32px;
-}
-
-.workspace-setup .workspace-key {
-  align-items: stretch;
-  flex-direction: column;
-  margin: 10px 0;
-}
-.workspace-key input {
-  min-width: 0;
-  width: 100%;
-}
-
-.roxy-create {
-  margin-top: 12px;
-  padding: 12px 16px;
-  background: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-}
-.roxy-create .workspace-actions span {
-  min-width: 0;
-  color: var(--text-2);
-}
-.workspace-setup li .roxy-next {
-  margin-top: 12px;
-  color: var(--text);
-  font-weight: 500;
-}
-.roxy-create p[role='status']:not(:empty) {
-  margin-top: 10px;
-  color: var(--accent-strong);
 }

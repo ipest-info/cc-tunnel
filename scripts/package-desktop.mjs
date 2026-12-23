@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { roxyFiles } from '../deploy/enterprise/client-guides/roxy-files.mjs';
+import { guideFiles } from '../deploy/enterprise/client-guides/guide-files.mjs';
 import { build as viteBuild } from 'vite';
 
 // A package the program loads by name while it runs, copied with what it depends on. Compiled add-ons are
@@ -106,10 +106,6 @@ export async function stageDesktop(root, app, { description, files = [], depende
   );
   for (const file of [...commonjs, 'release-download.mjs', 'cctun.mjs', 'icon.png', ...files])
     cpSync(join(root, 'apps/desktop/electron', file), join(app, 'electron', file));
-  cpSync(
-    join(root, 'deploy/enterprise/client-guides/roxy/shared/roxy-api-runner.mjs'),
-    join(app, 'electron/roxy-api-runner.mjs'),
-  );
   // A file the main process loads by path is only missed when its feature is used, so each is looked for here.
   for (const file of commonjs)
     for (const [, name] of readFileSync(join(app, 'electron', file), 'utf8').matchAll(
@@ -207,8 +203,11 @@ export async function stageCctun(
   }
   await addNode(root, directory, arch);
   // Use the same allowlist as the console ZIP, even in a working tree with local files.
-  for (const name of roxyFiles)
-    cpSync(join(root, 'deploy/enterprise/client-guides/roxy', name), join(directory, 'roxy', name));
+  for (const name of guideFiles)
+    cpSync(
+      join(root, 'deploy/enterprise/client-guides/guide', name),
+      join(directory, 'guide', name),
+    );
 }
 
 // The staged cctun as an electron-builder resource. electron-builder leaves out the node_modules at the root of
@@ -240,18 +239,8 @@ export function checkCctun(launcher, version) {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
   const base = windows ? dirname(launcher) : dirname(dirname(launcher));
-  for (const name of roxyFiles)
-    if (!existsSync(join(base, 'roxy', name))) throw new Error(`Missing Roxy helper: ${name}`);
-  const checkRoxy = (folder) => {
-    // A freshly copied runtime can take longer to start on macOS than the worker timeout.
-    // Validate the exact shipped helper with that runtime before measuring worker startup.
-    execFileSync(
-      join(folder, windows ? 'node.exe' : 'node'),
-      ['--check', join(folder, 'roxy/shared/roxy-api-runner.mjs')],
-      { timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] },
-    );
-  };
-  if (windows) checkRoxy(base);
+  for (const name of guideFiles)
+    if (!existsSync(join(base, 'guide', name))) throw new Error(`Missing guide: ${name}`);
   const reported = run(['--version']).trim();
   if (reported !== `cctun ${version}`)
     throw new Error(`The package's cctun reports "${reported}".`);
@@ -261,7 +250,8 @@ export function checkCctun(launcher, version) {
     const directory = mkdtempSync(join(tmpdir(), 'cctun-worker-check-'));
     try {
       cpSync(base, directory, { recursive: true });
-      checkRoxy(directory);
+      // A freshly copied runtime can take longer to start on macOS than the worker is given: once before it.
+      execFileSync(join(directory, 'node'), ['--version'], { timeout: 60000, stdio: 'ignore' });
       execFileSync(join(directory, 'node'), [join(directory, 'posix-ssh-worker.mjs')], {
         encoding: 'utf8',
         timeout: 15000,

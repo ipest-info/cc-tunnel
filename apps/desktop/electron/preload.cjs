@@ -171,9 +171,7 @@ contextBridge.exposeInMainWorld('desktop', {
     return () => ipcRenderer.removeListener('update:progress', listener);
   },
   upgradeService: (config) => invoke('service:upgrade', config),
-  openRoxy: () => invoke('workspace:roxy'),
-  roxyLocal: (input) => invoke('workspace:roxy-local', input),
-  roxyKey: (forget) => invoke('workspace:roxy-key', forget),
+  openWorkspaceBrowser: (id) => invoke('workspace:browser', id),
   openInCctun: (request) => invoke('cctun:open', request),
   onServiceUpgrade: (callback) => {
     const listener = (_event, update) => callback(update);

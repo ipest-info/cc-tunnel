@@ -1367,7 +1367,8 @@ export function App({
   // Only a connected desktop knows which setup the workspace needs. Never launch a
   // browser, read a key or start authorization on behalf of the employee.
   useEffect(() => {
-    if (!connected || inBrowser || !window.desktop?.roxyLocal || !state.workspace) return;
+    if (!connected || inBrowser || !window.desktop?.openWorkspaceBrowser || !state.workspace)
+      return;
     const key = `workspace-intro:v1:${state.serverDeviceId}:${state.workspace.id}:${state.workspace.mode}`;
     if (localStorage.getItem(key)) return;
     localStorage.setItem(key, 'seen');

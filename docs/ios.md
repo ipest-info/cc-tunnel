@@ -1,6 +1,6 @@
 # CCTUN · iPhone / iPad
 
-CCTUN 通过工作空间的 Web 入口使用已有会话，不在手机上部署 Claude Code 或 RoxyBrowser。支持 iOS / iPadOS 16 及以上。Android 不使用 IPA。
+CCTUN 通过工作空间的 Web 入口使用已有会话，不在手机上部署 Claude Code。支持 iOS / iPadOS 16 及以上。Android 不使用 IPA。
 
 ## 员工：安装与连接
 

@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } fr
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { roxyFiles } from '../../../deploy/enterprise/client-guides/roxy-files.mjs';
+import { guideFiles } from '../../../deploy/enterprise/client-guides/guide-files.mjs';
 import { bundleCctun, checkCctun, copyDependency } from '../../../scripts/package-desktop.mjs';
 
 test(
@@ -24,11 +24,11 @@ test(
       { mode: 0o755 },
     );
 
-    assert.throws(() => checkCctun(launcher, '0.0.0'), /Missing Roxy helper/);
-    for (const name of roxyFiles)
+    assert.throws(() => checkCctun(launcher, '0.0.0'), /Missing guide/);
+    for (const name of guideFiles)
       cpSync(
-        join(root, 'deploy/enterprise/client-guides/roxy', name),
-        join(directory, 'roxy', name),
+        join(root, 'deploy/enterprise/client-guides/guide', name),
+        join(directory, 'guide', name),
       );
 
     assert.throws(() => checkCctun(launcher, '0.0.0'), /ssh2/);

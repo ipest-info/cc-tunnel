@@ -17,7 +17,7 @@ const {
   protocol,
 } = require('electron');
 const path = require('node:path');
-const { roxyAction, keyStore } = require('./roxy.cjs');
+const { workspaceBrowsers } = require('./workspace-browser.cjs');
 const {
   closeSync,
   existsSync,
@@ -877,78 +877,20 @@ const ownCctun = () =>
         process.platform === 'win32' ? 'cctun.cmd' : path.join('bin', 'cctun'),
       )
     : undefined;
-// The renderer can ask to start this app, never supply a path, a URL or launch arguments.
-handle('workspace:roxy', async () => {
-  const paths =
-    process.platform === 'darwin'
-      ? [
-          '/Applications/RoxyBrowser.app',
-          path.join(app.getPath('home'), 'Applications', 'RoxyBrowser.app'),
-        ]
-      : process.platform === 'win32'
-        ? [
-            process.env.LOCALAPPDATA &&
-              path.join(process.env.LOCALAPPDATA, 'Programs', 'RoxyBrowser', 'RoxyBrowser.exe'),
-            process.env.ProgramFiles &&
-              path.join(process.env.ProgramFiles, 'RoxyBrowser', 'RoxyBrowser.exe'),
-          ]
-        : ['/opt/RoxyBrowser/roxybrowser', '/usr/bin/roxybrowser'];
-  const installed = paths.find((candidate) => candidate && existsSync(candidate));
-  if (!installed || (await shell.openPath(installed))) throw new Error('RoxyBrowser unavailable');
-});
-// RoxyBrowser is the computer's, so every connection uses the same key.
-const roxyKeys = keyStore({
-  read: () => readComputer().roxyKey,
-  write: (roxyKey) => writeComputer({ roxyKey }),
-  crypto: safeStorage,
-});
-handle('workspace:roxy-key', (_event, forget) =>
-  forget === true ? roxyKeys.forget() : roxyKeys.state(),
-);
-handle('workspace:roxy-local', (event, input) =>
-  roxyKeys.run(input ?? {}, (request) => roxyLocal(event, request)),
-);
-async function roxyLocal(event, input) {
+// The renderer can ask for the workspace's browser, never supply a path, a URL or launch arguments. What it opens
+// and where the proxy comes from are decided here (see workspace-browser.cjs).
+const browsers = workspaceBrowsers({ home: app.getPath('home') });
+handle('workspace:browser', async (event, id) => {
   const connection = bridge;
-  return roxyAction(
-    input,
-    async (target) => {
-      const parent = BrowserWindow.fromWebContents(event.sender);
-      if (!parent || parent.isDestroyed() || !parent.isFocused()) return false;
-      const create = !!target.windowName;
-      const { response } = await dialog.showMessageBox(parent, {
-        type: 'question',
-        message: create ? t('account:setup.confirmCreate') : t('account:setup.confirmProfile'),
-        detail: create
-          ? t('account:setup.createDetail', target)
-          : t('account:setup.profileDetail', target),
-        buttons: [
-          t('account:setup.cancel'),
-          create ? t('account:setup.create') : t('account:setup.openProfile'),
-        ],
-        defaultId: 0,
-        cancelId: 0,
-      });
-      return response === 1;
-    },
-    undefined,
-    async (request, confirm) => {
-      const runner = app.isPackaged
-        ? path.join(__dirname, 'roxy-api-runner.mjs')
-        : path.resolve(
-            __dirname,
-            '../../../deploy/enterprise/client-guides/roxy/shared/roxy-api-runner.mjs',
-          );
-      const { createDesktopProfile } = await import(pathToFileURL(runner).href);
-      if (event.sender !== mainWindow?.webContents || !connection) return 'proxy';
-      return createDesktopProfile(request, confirm, async (id) => {
-        if (bridge !== connection) return;
-        const proxy = await connection.workspaceProxy(id);
-        if (bridge === connection && event.sender === mainWindow?.webContents) return proxy;
-      });
-    },
-  );
-}
+  if (event.sender !== mainWindow?.webContents) throw new Error('Untrusted renderer');
+  if (!connection || !connectionId) return 'proxy';
+  if (typeof id !== 'string' || !/^[a-z][a-z0-9-]{0,30}[a-z0-9]$/.test(id)) return 'proxy';
+  const directory = path.join(connections.directory(base, connectionId), 'workspace-browser', id);
+  return browsers.open(directory, async () => {
+    const proxy = await connection.workspaceProxy(id);
+    if (bridge === connection) return proxy;
+  });
+});
 handle('cctun:open', async (_event, request) => {
   const { openSession } = await import(pathToFileURL(path.join(__dirname, 'cctun.mjs')).href);
   return openSession(request, { version: app.getVersion(), own: ownCctun() });

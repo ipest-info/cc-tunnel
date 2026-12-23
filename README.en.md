@@ -71,7 +71,7 @@ This is the product foundation, not a payment or cloud-resource marketplace. Do 
 
 ### Try the demo with sample data
 
-The `codex/roxy-claude-guide` branch includes the team console and the RoxyBrowser login helper. For a new checkout, run the commands below. If you already have the branch, run the last line from the repository root. The demo requires Bash, Node.js 24 and npm. The first run may download dependencies.
+The `codex/roxy-claude-guide` branch includes the team console and the user sign-in wizard. For a new checkout, run the commands below. If you already have the branch, run the last line from the repository root. The demo requires Bash, Node.js 24 and npm. The first run may download dependencies.
 
 ```sh
 git clone --branch codex/roxy-claude-guide https://github.com/ipest-info/cc-tunnel.git cc-tunnel
@@ -115,7 +115,7 @@ sudo cat /run/cctun-admin/admin-url
 ### Provision a user
 
 1. **Select a host.** Use the local server or open 服务器管理, add the deployment public key to the remote account’s `authorized_keys`, verify its Ed25519 host key, test SSH and sync the image. Use Linux hosts of the same architecture with Docker, Compose v2 and root or non-interactive sudo.
-2. **Create the workspace.** Under 工作空间 → 新增工作空间, set the ID, server, port, task concurrency and an HTTP or HTTPS proxy with an explicit port. Both the proxy username and password are required. You can paste a proxy URL containing both. Prefer HTTPS to protect Basic credentials in transit. No separate RoxyBrowser proxy entry is required. The server cannot be changed in place.
+2. **Create the workspace.** Under 工作空间 → 新增工作空间, set the ID, server, port, task concurrency and an HTTP or HTTPS proxy with an explicit port. Both the proxy username and password are required. You can paste a proxy URL containing both. Prefer HTTPS to protect Basic credentials in transit. The browser started from the desktop app uses the same proxy. No separate entry is required. The server cannot be changed in place.
 3. **Prepare access and start the instance.** Alice uses `terminal` and signs in later. For Bob’s `api-key` workspace, use a secret manager to write his single-line key to `/srv/cctun-workspaces/keys/bob` with mode `0600` before first provisioning. Under 工作空间管理, click Provision / Retry (开通 / 重试) and wait for Healthy (服务健康).
 4. **Assign access.** In 用户管理, send a one-time invitation valid for 24 hours. Each user may have zero or more workspaces. Each workspace has a single user owner. Removing a grant stops the affected workspace and rotates its service token.
 5. **Connect.** Users can retrieve their WSS URL and token under 我的工作空间 → 客户端参数 or open the CCTUN web login. Configure DNS, TLS and reverse proxy routing on each node only for independent subdomains. For legacy workspaces, sync the updated image to remote nodes, stop the instance, enter the proxy credentials, apply the configuration, resume and test connectivity.
@@ -130,7 +130,7 @@ sudo cat /run/cctun-admin/admin-url
 
 **Removal.** Stop a provisioned workspace first. Select 删除 and type its ID. The console removes containers, grants and the budget, retaining audit history. The deployment host keeps the workspace directory and preloaded key under `.deleted-<id>-<random>` in the private workspace root. Protect and expire these archives separately.
 
-**Downloads and help.** 客户端下载 links to this repository’s desktop and CLI builds, checksums, RoxyBrowser and the [login helper and guide](deploy/enterprise/client-guides/roxy/README.en.md). Terminal users can also download the ZIP from Client parameters. Once confirmed, new RoxyBrowser profiles store the active workspace proxy address and credentials. **A terminal workspace token can retrieve these credentials.** Limit access accordingly. Update existing profiles separately after rotating passwords.
+**Downloads and help.** 客户端下载 links to this repository’s desktop and CLI builds, checksums and the [illustrated guides](deploy/enterprise/client-guides/guide/README.en.md). Terminal users can also download the ZIP from Client parameters. The desktop app opens a separate window of the user’s own Chrome or Edge through the active workspace proxy. The credentials stay in the app’s memory and are never written to the browser or its command line. **A terminal workspace token can retrieve these credentials.** Limit access accordingly. After rotating passwords, users click Start browser again.
 
 > On first provisioning, the company API key is copied into a plaintext credentials file protected by filesystem permissions. Assume the user can access their key. Use individually revocable keys with appropriate limits. Provisioning an existing workspace again does not rotate its key. See [key handling and workspace setup](deploy/enterprise/README.md#开通前准备) (in Chinese).
 
@@ -138,7 +138,7 @@ sudo cat /run/cctun-admin/admin-url
 
 ### Connect and sign in as a user
 
-Start with **Client parameters** in My workspaces. Each workspace includes a step-by-step guide: six steps for terminal access, three for company API access. See the [illustrated user guide](deploy/enterprise/client-guides/roxy/README.en.md).
+Start with **Client parameters** in My workspaces. Each workspace includes a step-by-step guide: five steps from the parameters to the first message. See the [illustrated user guide](deploy/enterprise/client-guides/guide/README.en.md).
 
 Connect the desktop app with your own `wss://…/ws` URL and service token. Open **Settings → Account and quota → Workspace setup**, check the workspace ID and select **Test connection**. This probes a fixed endpoint from the workspace. An HTTP response alone cannot confirm account access or model availability.
 
@@ -147,12 +147,12 @@ Connect the desktop app with your own `wss://…/ws` URL and service token. Open
 | `terminal` | The user | Sign in and work in the official CLI through `cctun`. This mode disables graphical SDK chat. Keep passwords and verification codes private |
 | `api-key` | The administrator | Select **Check again** to verify company API configuration. No personal Claude sign-in is needed. An actual model request may incur charges |
 
-**Alice’s RoxyBrowser workflow**
+**How Alice signs in to Claude**
 
-The workspace proxy handles outbound traffic from the server. The RoxyBrowser proxy handles the sign-in page on Alice’s computer. Test each separately. Bob uses a company API key and can skip browser authorization.
+The workspace proxy handles outbound traffic from the server. The browser started from the desktop app shows the sign-in page on Alice’s computer through the same proxy. Test each separately. Bob uses a company API key and can skip browser authorization.
 
-1. The first connection opens Settings → Account and quota. Open RoxyBrowser, copy the local key from API & AI MCP and paste it into the desktop app to create your profile. Reuse an existing profile instead if available. Test its proxy, sign in to Claude, keep the profile open and return to the app.
-2. Follow the initial prompt or run `/login` in the official terminal for your workspace. Paste the link from that session into your profile, verify the organization and authenticate. Enter any one-time code only in the terminal that initiated sign-in.
+1. The first connection opens Settings → Account and quota. Click Start browser and check that the four test pages show the proxy’s IP. Keep the window and CC Tunnel open and return to the app.
+2. Follow the initial prompt or run `/login` in the official terminal for your workspace. Paste the link from that session into the browser you started, verify the organization and authenticate. Enter any one-time code only in the terminal that initiated sign-in.
 3. Select **Check again** in the wizard and confirm the account. Send a short message with no sensitive information to verify that the model responds. See the [user setup guide](docs/enterprise-onboarding.md) (in Chinese).
 
 ### Operate the team
@@ -400,7 +400,7 @@ Read all of it in [Your account](docs/account.en.md).
 | Document | Contents |
 | --- | --- |
 | [Team administration](deploy/enterprise/README.md) (in Chinese) | Installation, user manifest, permissions, resources, usage, audit and troubleshooting |
-| [Workspace and RoxyBrowser setup](docs/enterprise-onboarding.md) (in Chinese) | Server and browser proxies, sign-in, connection tests and pilot scope |
+| [Workspace setup and user sign-in](docs/enterprise-onboarding.md) (in Chinese) | Server and browser proxies, sign-in, connection tests and pilot scope |
 | [Provider operations](deploy/enterprise/fleet.md) (in Chinese) | Customers, node signatures, imports, scheduled reports and revocation |
 | 🚀 [Step-by-step guide](docs/tutorial.md) (in Chinese) | From deployment to daily use: connecting clients, signing in, switching computers, browser and phone, operations, troubleshooting, security |
 | 🩺 [Troubleshooting](docs/troubleshooting.en.md) | Connection failures, dropped connections, antivirus and SmartScreen |
