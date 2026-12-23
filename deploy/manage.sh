@@ -286,7 +286,7 @@ ask() {
   read -r -p "$prompt${default:+ [$default]}: " answer
   printf '%s' "${answer:-$default}"
 }
-# Everything the Windows client and the administrator need after an install or upgrade.
+# Everything the client and the administrator need after an install or upgrade.
 summary() {
   local id fingerprint port state
   fingerprint="$(t "留空（按 CA 与域名校验）" "leave empty (checked against the CA and the domain)")"
@@ -313,8 +313,8 @@ summary() {
   say "下一步" "Next"
   say "  1. 云防火墙只放行上面“需放行端口”一项；本项目不需要其他入站端口。" \
     "  1. Open only the “Port to open” above in the cloud firewall; this project needs no other inbound port."
-  say "  2. Windows 客户端填入服务地址、指纹和凭据并连接。" \
-    "  2. Enter the service address, fingerprint and token in the Windows client and connect."
+  say "  2. 在客户端填入服务地址、指纹和凭据并连接。" \
+    "  2. Enter the service address, fingerprint and token in the client and connect."
   say "  3. 在客户端账号页登录 Claude 账号。" "  3. Sign in to Claude on the client’s Account page."
   say "  使用第三方 API 时编辑 $DATA_DIR/config/provider.json 后执行 sudo $(self) restart。" \
     "  For a third-party API, edit $DATA_DIR/config/provider.json, then run sudo $(self) restart."
@@ -362,7 +362,7 @@ case "$command" in
       [[ "$detected" =~ ^[0-9.]+$ ]] || detected="$(hostname -I 2>/dev/null | awk '{print $1}')"
       # Each answer is checked as it is given and asked again, not after all the questions.
       while :; do
-        host="$(host_of "$(ask "$(t "Windows 能访问到的公网 IP 或域名" "Public IP or domain name that Windows can reach")" "$detected")")"
+        host="$(host_of "$(ask "$(t "这台服务器的公网 IP 或域名" "Public IP or domain name of this server")" "$detected")")"
         valid_host "$host" && break
         say "“${host}”不是 IPv4 地址或域名：只填地址本身，不带 https://、端口和路径；中文域名填 xn-- 开头的形式；暂不支持 IPv6。" \
           "“${host}” is not an IPv4 address or a domain name: enter the address alone, without https://, a port or a path; an internationalized domain in its xn-- form. IPv6 is not supported yet." >&2
@@ -442,8 +442,8 @@ case "$command" in
       esac
       shift 2
     done
-    valid_host "$HOST" || fail "--host 需要 Windows 能访问到的 IPv4 地址或域名（暂不支持 IPv6）。" \
-      "--host needs an IPv4 address or DNS name reachable by Windows (no IPv6 yet)."
+    valid_host "$HOST" || fail "--host 需要客户端能访问到的 IPv4 地址或域名（暂不支持 IPv6）。" \
+      "--host needs an IPv4 address or DNS name that clients can reach (no IPv6 yet)."
     [[ "$MODE" =~ ^(fingerprint|certificate|nginx)$ ]] || fail "--mode 只能是 fingerprint、certificate 或 nginx。" "Invalid mode."
     valid_port "$CONTROL_PORT" || fail "端口应在 1024 到 65535 之间。" "The port must be 1024..65535."
     [[ "$DATA_DIR" = /* && "$DATA_DIR" != / && "$DATA_DIR" != "$HOME" ]] \

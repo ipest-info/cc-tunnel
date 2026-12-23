@@ -102,8 +102,8 @@ main() {
       cat <<NOTICE
 
 About to install CC Tunnel $latest in ${TARGET}. Before you go on, make sure that:
-  · You control and trust this server: while connected, it can run any command as your Windows user.
-  · The “Service token” shown at the end is as good as control of this server and of your Windows: don’t share it or a screenshot of it.
+  · You control and trust this server: while connected, it can run any command as you on the computer you connect from.
+  · The “Service token” shown at the end is as good as control of this server and of that computer: don’t share it or a screenshot of it.
   · The firewall needs only the one TCP port listed at the end; no other port is to be opened for this project.
   · This project is written mostly by AI and has had no professional security audit; see https://github.com/$REPO/blob/main/README.en.md#security
 
@@ -113,8 +113,8 @@ NOTICE
       cat <<NOTICE
 
 即将安装 CC Tunnel $latest 到 ${TARGET}。继续之前请确认：
-  · 这台服务器由你自己控制且可信：连接期间它能以你的 Windows 用户身份执行任意命令。
-  · 安装结束时显示的“服务凭据”等同于这台服务器和你 Windows 的控制权，不要外传或截图分享。
+  · 这台服务器由你自己控制且可信：连接期间，它能在你用来连接的电脑上，以你的用户身份执行任意命令。
+  · 安装结束时显示的“服务凭据”等同于这台服务器和那台电脑的控制权，不要外传或截图分享。
   · 防火墙只需要放行安装结束时列出的那个 TCP 端口，其余端口不需要为本项目开放。
   · 本项目主要由 AI 编写，未经专业安全审计；完整说明见 https://github.com/$REPO#安全须知
 
@@ -142,7 +142,7 @@ NOTICE
 
   bash "$root/deploy/manage.sh" "$@"
   if [[ "$1" = setup ]]; then
-    say "Windows 客户端安装包：https://github.com/$REPO/releases/latest" "Windows client installer: https://github.com/$REPO/releases/latest"
+    say "客户端下载（Windows、macOS、Linux）：https://github.com/$REPO/releases/latest" "Clients for Windows, macOS and Linux: https://github.com/$REPO/releases/latest"
   else
     say "下一步：按需编辑 provider 配置，然后执行 sudo cc-tunnel up。" \
       "Next: edit the provider configuration if needed, then run sudo cc-tunnel up."

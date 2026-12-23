@@ -149,9 +149,9 @@ main() {
     cat <<NOTICE
 
 About to build CC Tunnel $upcoming (commit ${commit}) here from the sources of ${origin} and install it in ${root}. Before you go on, make sure that:
-  · You control and trust this server: while connected, it can run any command as your Windows user.
+  · You control and trust this server: while connected, it can run any command as you on the computer you connect from.
   · You trust these sources: what they hold is what runs, with none of a release's checks.
-  · The “Service token” shown at the end is as good as control of this server and of your Windows: don’t share it or a screenshot of it.
+  · The “Service token” shown at the end is as good as control of this server and of that computer: don’t share it or a screenshot of it.
   · The firewall needs only the one TCP port listed at the end; no other port is to be opened for this project.
   · Building the image takes a few minutes, downloading system packages, Node.js, Claude Code and npm dependencies.
   · This project is written mostly by AI and has had no professional security audit; see https://github.com/$REPO/blob/main/README.en.md#security
@@ -162,9 +162,9 @@ NOTICE
     cat <<NOTICE
 
 即将用 ${origin} 的源码在本机构建 CC Tunnel ${upcoming}（提交 ${commit}），安装到 ${root}。继续之前请确认：
-  · 这台服务器由你自己控制且可信：连接期间它能以你的 Windows 用户身份执行任意命令。
+  · 这台服务器由你自己控制且可信：连接期间，它能在你用来连接的电脑上，以你的用户身份执行任意命令。
   · 这份源码是你信任的：运行的就是其中的内容，不经过发布的检查。
-  · 安装结束时显示的“服务凭据”等同于这台服务器和你 Windows 的控制权，不要外传或截图分享。
+  · 安装结束时显示的“服务凭据”等同于这台服务器和那台电脑的控制权，不要外传或截图分享。
   · 防火墙只需要放行安装结束时列出的那个 TCP 端口，其余端口不需要为本项目开放。
   · 构建镜像需要几分钟，期间联网下载系统包、Node.js、Claude Code 和 npm 依赖。
   · 本项目主要由 AI 编写，未经专业安全审计；完整说明见 https://github.com/$REPO#安全须知
