@@ -151,7 +151,7 @@ Connect the desktop app with your own `wss://…/ws` URL and service token. Open
 
 The workspace proxy handles outbound traffic from the server. The browser started from the desktop app shows the sign-in page on Alice’s computer through the same proxy. Test each separately. Bob uses a company API key and can skip browser authorization.
 
-1. The first connection opens Settings → Account and quota. Click Start browser and check that the four test pages show the proxy’s IP. Keep the window and CC Tunnel open and return to the app.
+1. The first connection opens Settings → Account and quota. Click Start browser and check that the three check pages show the proxy’s IP. Keep the window and CC Tunnel open and return to the app.
 2. Follow the initial prompt or run `/login` in the official terminal for your workspace. Paste the link from that session into the browser you started, verify the organization and authenticate. Enter any one-time code only in the terminal that initiated sign-in.
 3. Select **Check again** in the wizard and confirm the account. Send a short message with no sensitive information to verify that the model responds. See the [user setup guide](docs/enterprise-onboarding.md) (in Chinese).
 

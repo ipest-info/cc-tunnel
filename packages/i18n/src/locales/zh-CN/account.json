@@ -46,11 +46,11 @@
     "loginCode": "核对账号和组织后授权。在 Authentication code 页面点 Copy code，复制一次性授权码，不是网址。",
     "loginPaste": "回到刚才的 cctun 终端，在 Paste code here if prompted 下方的 > 后粘贴授权码并按 Enter。已自动登录成功则跳过。",
     "browser": "启动浏览器",
-    "browserPages": "启动后会打开四个测试页面：出口 IP（ipinfo.io），以及 browserleaks.com 的 IP、DNS 和 WebRTC 检测。看到的应是代理的 IP，不是你自己的网络。",
+    "browserPages": "启动后会打开四个页面：三个检测页面（ip.net.coffee、ping0.cc、fuck-claude.com）和 Claude 登录页。检测页面显示的应是代理的 IP，不是你自己的网络。",
     "browserKeep": "使用期间请保持 CC Tunnel 运行。退出后这个窗口会断网，不会改走本机网络；重新打开 CC Tunnel 后再点一次「启动浏览器」。",
     "starting": "正在检查代理并启动浏览器…",
     "browserResult": {
-      "opened": "浏览器已启动，请核对四个测试页面显示的 IP。",
+      "opened": "浏览器已启动，请核对三个检测页面显示的 IP。",
       "noBrowser": "没有找到 Chrome 或 Edge。请先安装 Google Chrome，再重试。",
       "proxy": "无法读取当前工作空间的代理。请检查连接和服务端版本，或联系管理员。",
       "proxyAuth": "代理拒绝了账号或密码，浏览器未启动。请联系管理员更新代理。",

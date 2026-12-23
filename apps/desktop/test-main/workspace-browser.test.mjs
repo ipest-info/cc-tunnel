@@ -101,14 +101,19 @@ test('the installed Chrome is used first, then Edge, on macOS and Windows', () =
   ]);
 });
 
-test('the browser gets its own profile, the four test pages and never the account', async (t) => {
+test('the browser gets its own profile, the four pages and never the account', async (t) => {
   const { proxy } = await startProxy(t);
   const { browsers, directory, launches } = setup(t);
   assert.equal(await browsers.open(directory, async () => ({ proxy, ...account })), 'opened');
   const [{ program, args }] = launches;
   assert.equal(program, '/usr/bin/chromium');
   assert.ok(args.includes(`--user-data-dir=${directory}`));
-  assert.equal(testPages.length, 4);
+  assert.deepEqual(testPages, [
+    'https://ip.net.coffee/claude/',
+    'https://ping0.cc/',
+    'https://fuck-claude.com/zh/',
+    'https://claude.ai/login',
+  ]);
   assert.deepEqual(args.slice(-4), testPages);
   assert.deepEqual(args, browserArguments(directory, portOf(launches[0])));
   assert.doesNotMatch(args.join(' '), /alice:|p@ss|p%40ss/);

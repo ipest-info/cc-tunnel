@@ -11,12 +11,12 @@ const path = require('node:path');
 // written to disk or put in an argument. Without this process the port answers nothing, so the browser has no
 // network rather than the computer's own.
 
-// Opened with every start, to check the exit before signing in.
+// Opened with every start: three pages that check the exit, then the sign-in.
 const testPages = [
-  'https://ipinfo.io/',
-  'https://browserleaks.com/ip',
-  'https://browserleaks.com/dns',
-  'https://browserleaks.com/webrtc',
+  'https://ip.net.coffee/claude/',
+  'https://ping0.cc/',
+  'https://fuck-claude.com/zh/',
+  'https://claude.ai/login',
 ];
 
 function browserPaths(platform, env, home) {

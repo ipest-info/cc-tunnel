@@ -305,7 +305,7 @@ test('employee preview separates network, profile and authorization without real
   await expect(setup).toContainText('代理拒绝了账号或密码，浏览器未启动');
   await page.getByLabel('模拟网络场景').selectOption('ok');
   await button('启动浏览器').click();
-  await expect(setup).toContainText('浏览器已启动，请核对四个测试页面');
+  await expect(setup).toContainText('浏览器已启动，请核对三个检测页面');
   await setup.getByRole('checkbox').check();
   await button('打开官方终端').click();
   const guide = setup.locator('.terminal-login-guide');

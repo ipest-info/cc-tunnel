@@ -46,11 +46,11 @@
     "loginCode": "Verify the account and organization, then authorize. On the Authentication code page, click Copy code to copy the one-time code, not the URL.",
     "loginPaste": "Return to the original cctun terminal. Paste the code after > under Paste code here if prompted and press Enter. Skip if already signed in.",
     "browser": "Start browser",
-    "browserPages": "Four test pages open: the exit IP (ipinfo.io) and the IP, DNS and WebRTC checks of browserleaks.com. They should show the proxy’s IP, not that of your own network.",
+    "browserPages": "Four pages open: three checks (ip.net.coffee, ping0.cc and fuck-claude.com) and the Claude sign-in page. The checks should show the proxy’s IP, not that of your own network.",
     "browserKeep": "Keep CC Tunnel running meanwhile. When it quits, this window goes offline instead of using your own network. Open CC Tunnel again and click Start browser once more.",
     "starting": "Checking the proxy and starting the browser…",
     "browserResult": {
-      "opened": "Browser started. Check the IP the four test pages show.",
+      "opened": "Browser started. Check the IP the three check pages show.",
       "noBrowser": "Chrome or Edge was not found. Install Google Chrome and try again.",
       "proxy": "Could not read this workspace’s proxy. Check the connection and service version, or contact your administrator.",
       "proxyAuth": "The proxy rejected its username or password, so the browser was not started. Ask your administrator to update the proxy.",
