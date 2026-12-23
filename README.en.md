@@ -99,7 +99,7 @@ sudo systemctl status cctun-admin --no-pager
 sudo cat /run/cctun-admin/admin-url
 ```
 
-1. **Domain** Enter your domain, such as `ai.example.com`. The console binds to `0.0.0.0:17890`. Remote users open `https://ai.example.com:17890/`. Alice’s workspace uses `alice.ai.example.com`.
+1. **Domain** Enter your domain, such as `ai.example.com`. The console binds to `0.0.0.0:443`. Remote users open `https://ai.example.com/`. Alice’s workspace uses `alice.ai.example.com`.
 2. **HTTPS** The default ACME option obtains and renews the console certificate. HTTP-01 requires a free TCP port 80 reachable from the internet. Alternatively, upload the PEM certificate chain and unencrypted key to the server and enter their absolute paths.
 3. **PostgreSQL** Docker starts PostgreSQL 16 on `127.0.0.1:15432` by default. For an external database enter the host, port, database, username, TLS preference and password. Password input is hidden. PostgreSQL stores console accounts, invitations, budgets and audit history.
 4. **First login** Open the full private HTTPS link printed by the last command and create the first administrator within 15 minutes. The link works once. If it expires before setup, run `sudo systemctl restart cctun-admin` and read the URL again. Subsequent logins use the console domain directly without an SSH tunnel.
@@ -374,7 +374,7 @@ Open Settings → Account and quota in the client, sign in to your Claude accoun
 3. 📤 **Data leaves your computer.** File excerpts and command output that Claude reads pass through your server to the model service. The server stores session history and the Claude login; backups contain these secrets too.
 4. 🔏 **Get the fingerprint from a trusted place.** With a self-signed certificate, the fingerprint should come from the installation summary you saw yourself on the server, not from a forwarded message.
 
-🌐 **Team ports** Users connect on their assigned HTTPS port or on TCP 443 for independent subdomains. Restrict HTTPS port `17890` to authorized sources. Keep workspace and database ports local.
+🌐 **Team ports** Users connect on their assigned HTTPS port. The console uses TCP 443; restrict it to authorized sources. Independent subdomains also need 443, so host them on a server other than the console’s. Keep workspace and database ports local.
 
 **Personal deployment ports** The server opens a single TCP port (8787 by default; 443 with nginx). The SSH port leading to your computers, and any port forward you turn on, listen only inside the container and cannot be reached from outside, and your computers need no inbound port at all. You can also allow only your own egress IP in your cloud provider's security group. Details in [Deployment and security boundaries](docs/deployment.md#端口与协议) (in Chinese).
 
