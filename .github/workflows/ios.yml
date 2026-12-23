@@ -12,8 +12,10 @@ permissions:
   contents: read
 jobs:
   ipa:
-    runs-on: macos-15
-    timeout-minutes: 15
+    # An Intel Mac builds the same arm64 app. GitHub has often had no arm64 Mac free, and cancels a job that waited
+    # 15 minutes for one.
+    runs-on: macos-15-intel
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
