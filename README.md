@@ -428,7 +428,8 @@ curl -fsSL https://github.com/ipest-info/cc-tunnel/releases/latest/download/inst
 ```powershell
 npm ci
 npm run dev               # 本地模拟服务 + 浏览器界面，不需要任何账号
-npm test                  # 单元测试；另有 typecheck、test:ui、check
+npm run test:focus         # 查看日常选测分组，例如 npm run test:focus -- input
+npm test                  # 全部 Node 测试，界面全套用 npm run test:ui
 npm run package:windows   # 生成 Windows 安装包，准备步骤见 apps/desktop/README.md
 npm run package:ios       # 在 Mac 上构建 CCTUN 未签名 IPA
 npm run package:macos     # 在 Mac 上生成当前芯片的 DMG，输出到 artifacts/macos/

@@ -26,6 +26,7 @@ import type {
   ServiceUpdate,
   Session,
   SessionEvent,
+  SubagentSummary,
 } from '@cc-tunnel/protocol';
 
 type Response = Extract<ServerMessage, { type: 'response' }>;
@@ -47,6 +48,8 @@ type DataMessage = Extract<
   {
     type:
       | 'workspace.network'
+      | 'subagent.list'
+      | 'subagent.page'
       | 'usage.summary'
       | 'usage.page'
       | 'session.stats'
@@ -65,6 +68,8 @@ type DataMessage = Extract<
 // Commands answered with a data frame, and the frame each one gets.
 type Replies = {
   'workspace.check': 'workspace.network';
+  'subagent.list': 'subagent.list';
+  'subagent.history': 'subagent.page';
   'usage.summary': 'usage.summary';
   'usage.query': 'usage.page';
   'session.stats': 'session.stats';
@@ -106,6 +111,8 @@ export class RequestInterruptedError extends Error {
     const readOnly = [
       'session.subscribe',
       'session.history',
+      'subagent.list',
+      'subagent.history',
       'session.status',
       'account.status',
       'workspace.check',
@@ -249,6 +256,7 @@ export class ProxyClient {
     forwardStates: null,
     forwardRequest: null,
   };
+  readonly agentListeners = new Set<(sessionId: string, agent: SubagentSummary) => void>();
   results = new Map<string, DataMessage>();
   listeners = new Set<() => void>();
   socket: WebSocket | null = null;
@@ -655,8 +663,12 @@ export class ProxyClient {
           if (!passing) this.credentials = null;
           socket.close();
         }
+      } else if (message.type === 'subagent.updated') {
+        for (const listener of this.agentListeners) listener(message.sessionId, message.agent);
       } else if (
         message.type === 'workspace.network' ||
+        message.type === 'subagent.list' ||
+        message.type === 'subagent.page' ||
         message.type === 'usage.summary' ||
         message.type === 'usage.page' ||
         message.type === 'session.stats' ||
@@ -1212,6 +1224,8 @@ export class ProxyClient {
       const wait =
         history ||
         command.type === 'session.status' ||
+        command.type === 'subagent.list' ||
+        command.type === 'subagent.history' ||
         command.type.startsWith('account.') ||
         command.type.startsWith('service.')
           ? 30000

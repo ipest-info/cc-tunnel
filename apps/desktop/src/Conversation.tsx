@@ -1,5 +1,6 @@
 import {
   lazy,
+  PureComponent,
   Suspense,
   useContext,
   useEffect,
@@ -11,6 +12,7 @@ import {
 } from 'react';
 import {
   ArrowDown,
+  ArrowUp,
   ArrowUpToLine,
   Bot,
   Brain,
@@ -34,6 +36,7 @@ import {
   ShieldAlert,
   Timer,
 } from 'lucide-react';
+import type { Agents } from './Agents.tsx';
 import { isWindowsPath } from '@cc-tunnel/protocol';
 import type { PlanMode, Session, SessionEvent } from '@cc-tunnel/protocol';
 import { localeOf, type T, useT } from './i18n.ts';
@@ -41,7 +44,7 @@ import { fileName, pieces } from './attachments.ts';
 import { describe, duration, summarize } from './activity.ts';
 import type { Category } from './activity.ts';
 import type { HistoryState, TaskProgress } from './client.ts';
-import { RunStatus, TaskLine, terminalState } from './RunStatus.tsx';
+import { RunStatus, TaskLine } from './RunStatus.tsx';
 import type { Clock } from './RunStatus.tsx';
 import QuestionCard, { questionsOf } from './QuestionCard.tsx';
 import PlanCard, { feedbackOf } from './PlanCard.tsx';
@@ -77,11 +80,23 @@ import { pictureUrl, toolPictures } from './pictures.ts';
 import { Picture, PictureDialog } from './Picture.tsx';
 
 const RichText = lazy(() => import('./RichText.tsx'));
-const Rich = ({ text }: { text: string }) => (
-  <Suspense fallback={<p>{text}</p>}>
-    <RichText text={text} />
-  </Suspense>
-);
+// An earlier page can bring a reply that Markdown or one of its renderers cannot
+// display. Keep that message readable without unmounting the conversation and draft.
+class Rich extends PureComponent<{ text: string }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    const { text } = this.props;
+    if (this.state.failed) return <p className="plain-reply">{text}</p>;
+    return (
+      <Suspense fallback={<p>{text}</p>}>
+        <RichText text={text} />
+      </Suspense>
+    );
+  }
+}
 
 type Tool = Extract<TranscriptItem, { kind: 'tool' }>;
 // The service's time limit on a removal's approval (apps/server/src/approval-countdown.ts).
@@ -91,6 +106,8 @@ type Text = Extract<TranscriptItem, { kind: 'user' | 'assistant' | 'thinking' }>
 export type PlanReply = { mode?: PlanMode; edited?: string; feedback?: string };
 // What the rows need from the session: the clock for running timers and how to answer an approval.
 type Live = {
+  readOnly?: boolean;
+  agentLink?: (tool: Tool, preview?: boolean) => ReactNode;
   now: number;
   busy: boolean;
   canApprove: (tool: Tool) => boolean;
@@ -145,12 +162,14 @@ const stepParts = (steps: Turn['steps']): FindParts =>
 // A fold that the reader controls, except while something inside needs an answer, or may hold what is being found.
 function Fold({
   className,
+  preview,
   forced = false,
   find = [],
   summary,
   children,
 }: {
   className: string;
+  preview?: ReactNode;
   forced?: boolean;
   // What is inside, for a find to open the fold when it could be there.
   find?: FindParts;
@@ -162,18 +181,21 @@ function Fold({
   const found = useReveals(find);
   const shown = open || forced || found;
   return (
-    <details className={className} open={shown}>
-      <summary
-        onClick={(event) => {
-          event.preventDefault();
-          if (!forced && !found) setOpen(!open);
-        }}
-      >
-        <ChevronRight className="fold-chevron" />
-        {typeof summary === 'function' ? summary(shown) : summary}
-      </summary>
-      {shown && children()}
-    </details>
+    <>
+      <details className={className} open={shown}>
+        <summary
+          onClick={(event) => {
+            event.preventDefault();
+            if (!forced && !found) setOpen(!open);
+          }}
+        >
+          <ChevronRight className="fold-chevron" />
+          {typeof summary === 'function' ? summary(shown) : summary}
+        </summary>
+        {shown && children()}
+      </details>
+      {!shown && preview}
+    </>
   );
 }
 
@@ -246,40 +268,6 @@ function LeaveDialog({ url, open, close }: { url: string; open: () => void; clos
           }}
         >
           {t('session:link.open')}
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-// Asked once before a terminal open elsewhere is closed for the session to go on here: what it costs is said, the turn
-// under way there being cut short.
-function ContinueDialog({
-  holder,
-  working,
-  close,
-  confirm,
-}: {
-  holder?: string;
-  working: boolean;
-  close: () => void;
-  confirm: () => void;
-}) {
-  const t = useT();
-  return (
-    <Modal title={t('session:terminal.continueTitle')} onClose={close}>
-      <p>
-        {holder
-          ? t('session:terminal.continueClose', { holder })
-          : t('session:terminal.continueCloseAnywhere')}
-      </p>
-      {working && <p>{t('session:terminal.continueCut')}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="button secondary" onClick={close}>
-          {t('common:cancel')}
-        </button>
-        <button type="button" className="button primary" onClick={confirm}>
-          {t('session:terminal.continue')}
         </button>
       </div>
     </Modal>
@@ -366,6 +354,7 @@ function ToolRow({ tool, active, live }: { tool: Tool; active: boolean; live: Li
           <span className="tool-subject" title={subject}>
             {subject}
           </span>
+          {category === 'agent' && live.agentLink?.(tool)}
           {pictures && (
             <ImageIcon className="tool-picture-mark" aria-label={t('session:tool.hasPictures')} />
           )}
@@ -538,6 +527,34 @@ function WorkItems({
   );
 }
 
+// Keep delegations discoverable even when the reader folds the process or a group of calls.
+function agentPreview(steps: Turn['steps'], live: Live) {
+  const links = steps.flatMap((step) =>
+    step.kind === 'work'
+      ? step.items.flatMap((item) => {
+          if (item.kind !== 'tool' || !['Agent', 'Task'].includes(item.name)) return [];
+          const link = live.agentLink?.(item, true);
+          return link ? [link] : [];
+        })
+      : [],
+  );
+  return links.length ? <AgentPreview links={links} /> : null;
+}
+function AgentPreview({ links }: { links: ReactNode[] }) {
+  const t = useT();
+  const [full, setFull] = useState(false);
+  return (
+    <div className="agent-calls">
+      {full ? links : links.slice(0, 3)}
+      {links.length > 3 && (
+        <button type="button" className="project-more" onClick={() => setFull(!full)}>
+          {full ? t('common:collapse') : t('nav:showMore', { count: links.length - 3 })}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function WorkGroup({
   work,
   active,
@@ -560,6 +577,7 @@ function WorkGroup({
   return (
     <Fold
       className="work"
+      preview={agentPreview([work], live)}
       forced={waiting}
       find={stepParts([work])}
       summary={(shown) => (
@@ -672,7 +690,7 @@ function Message({
         data-search-content={user ? 'user' : 'assistant'}
         data-copy-text={item.text}
       >
-        {user ? <Question text={item.text} /> : <Rich text={item.text} />}
+        {user ? <Question text={item.text} /> : <Rich key={item.id} text={item.text} />}
       </div>
       {user && (
         <div className="message-footer">
@@ -681,8 +699,8 @@ function Message({
               {t('session:message.terminal')}
             </span>
           )}
-          {item.delivery && (
-            <span className={`message-delivery${item.delivery === 'received' ? '' : ' unsettled'}`}>
+          {(item.delivery === 'not_sent' || item.delivery === 'unconfirmed') && (
+            <span className="message-delivery unsettled">
               {t(`session:delivery.${item.delivery}`)}
             </span>
           )}
@@ -713,6 +731,63 @@ function Message({
         </div>
       )}
     </article>
+  );
+}
+
+// Messages sent while Claude works, waiting for its next step to take them: below the conversation, lighter, as
+// Claude Code shows the ones it queued, until Claude has them and they take their place in it.
+function PendingMessages({
+  messages,
+  now,
+  takeBack,
+}: {
+  messages: { id: string; text: string }[];
+  now?: { sent: boolean; run: () => void };
+  takeBack?: () => void;
+}) {
+  const t = useT();
+  // What the lighter colour means is said on hover, as are the buttons.
+  return (
+    <div className="pending-messages">
+      {messages.map((message) => (
+        <article
+          key={message.id}
+          className="message user joined pending"
+          title={t('session:pending.state')}
+        >
+          <div className="message-content" data-search-content="user" data-copy-text={message.text}>
+            <Question text={message.text} />
+          </div>
+        </article>
+      ))}
+      {(now || takeBack) && (
+        <div className="message-footer pending-footer">
+          {now && (
+            <button
+              type="button"
+              className="message-action"
+              aria-label={t('session:pending.now')}
+              title={t('session:pending.nowHint')}
+              disabled={now.sent}
+              onClick={now.run}
+            >
+              <ArrowUp />
+            </button>
+          )}
+          {takeBack && (
+            <button
+              type="button"
+              className="message-action"
+              aria-label={t('session:pending.edit')}
+              title={t('session:pending.editHint')}
+              onClick={takeBack}
+            >
+              <Pencil />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -822,7 +897,7 @@ function TurnView({
 }) {
   const t = useT();
   const active = !turn.endedAt;
-  const expanded = usePrefs().view.mode === 'expanded';
+  const expanded = usePrefs().view.mode === 'expanded' || live.readOnly;
   const notes = turn.steps.filter((step) => step.kind === 'assistant').length;
   // A turn of nothing but a compaction, as /compact makes, has nothing to fold away.
   const folds = turn.steps.some((step) => step.kind === 'work' || step.kind === 'assistant');
@@ -871,6 +946,7 @@ function TurnView({
             <>
               <Fold
                 className="turn-process"
+                preview={agentPreview(turn.steps, live)}
                 find={stepParts(turn.steps)}
                 summary={
                   <span className={turn.outcome}>
@@ -916,6 +992,9 @@ function TurnView({
 }
 
 export default function Conversation({
+  agents,
+  reading,
+  readOnly,
   session,
   events,
   history,
@@ -932,8 +1011,10 @@ export default function Conversation({
   stopTask,
   backgroundTask,
   stop,
-  continueHere,
+  terminalControl,
   edit,
+  pending = [],
+  takeBack,
   findRequest,
   here,
   hosts,
@@ -942,10 +1023,16 @@ export default function Conversation({
   suggest,
   moreExamples,
 }: {
+  agents?: Agents;
+  reading?: { top?: number };
+  readOnly?: boolean;
   session: Session | undefined;
   // This window can open the files of the session's project: a desktop on the computer they are on.
   here: boolean;
   events: SessionEvent[];
+  // Sent while Claude works and not taken yet (see `pendingMessages`), and taking them back into the input box.
+  pending?: { id: string; text: string }[];
+  takeBack?: () => void;
   history: HistoryState | undefined;
   connected: boolean;
   native: boolean;
@@ -961,10 +1048,9 @@ export default function Conversation({
   // Ends one background task of the run, or the run with all of them.
   stopTask: (taskId: string) => void;
   // Sends the foreground task a call waits on to the background.
-  backgroundTask: (toolId: string) => void;
+  backgroundTask: (...toolIds: string[]) => void;
   stop: () => void;
-  // Closes the terminal that holds the session, wherever it is open, for the session to go on here.
-  continueHere: () => void;
+  terminalControl?: ReactNode;
   replyApproval: (
     runId: string,
     approvalId: string,
@@ -991,7 +1077,8 @@ export default function Conversation({
   ) => void;
 }) {
   const t = useT();
-  const turns = useMemo(() => conversation(events, t), [events, t]);
+  const hidden = useMemo(() => new Set(pending.map((message) => message.id)), [pending]);
+  const turns = useMemo(() => conversation(events, t, hidden), [events, t, hidden]);
   const shownSession = useRef(session?.id);
   shownSession.current = session?.id;
   // A compaction under way counts its time in its own line, as a tool does.
@@ -1041,7 +1128,6 @@ export default function Conversation({
   const [linkCard, setLinkCard] = useState<LinkCard | null>(null);
   // The web address a plain click asks about.
   const [leaving, setLeaving] = useState<string | null>(null);
-  const [continuing, setContinuing] = useState(false);
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   const showLink = (element: Element, link: Link, note?: string) => {
     const box = element.getBoundingClientRect();
@@ -1083,12 +1169,12 @@ export default function Conversation({
     return () => clearTimeout(timer);
   }, [copyStatus]);
   useEffect(() => {
-    if (findRequest !== lastFindRequest.current) openFind();
+    if (!agents?.active && findRequest !== lastFindRequest.current) openFind();
     lastFindRequest.current = findRequest;
   }, [findRequest]);
   // Running timers tick once a second, and only while something runs.
   const [now, setNow] = useState(Date.now);
-  const running = !!session?.activeRun;
+  const running = !!session?.activeRun || !!(readOnly && turns.length && !turns.at(-1)?.endedAt);
   useEffect(() => {
     if (!running) return;
     setNow(Date.now());
@@ -1113,7 +1199,43 @@ export default function Conversation({
       5000,
     );
   };
+  const foreground = (tool: Tool) =>
+    connected && ownsRun && session?.activeRun?.id === tool.runId && !!tool.taskId && !tool.endedAt;
+  const backgroundTools = (tools: Tool[]) => {
+    for (const tool of tools) sendTask(tool.id);
+    backgroundTask(...tools.map((tool) => tool.id));
+  };
+  const agentLink = (id: string, byTool: boolean, text?: string, preview = false) => {
+    const agent = byTool ? agents?.byTool.get(id) : agents?.byId.get(id);
+    if (!agent || !agents || !session) return text;
+    return (
+      <button
+        key={agent.agentId}
+        type="button"
+        className="agent-link"
+        title={agent.description}
+        data-agent-id={agent.agentId}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          agents.open(session.id, agent);
+        }}
+      >
+        {preview ? (
+          <>
+            <Bot />
+            <span>{agent.description || agent.agentType || t('session:agent.open')}</span>
+          </>
+        ) : (
+          (text ?? t('session:agent.open'))
+        )}
+        <ChevronRight />
+      </button>
+    );
+  };
   const live: Live = {
+    readOnly,
+    agentLink: (tool, preview) => agentLink(tool.id, true, undefined, preview),
     now,
     busy,
     answered: (tool) => !!tool.approvalId && answered.has(tool.approvalId),
@@ -1143,11 +1265,7 @@ export default function Conversation({
     },
     edit: edit && !running ? (item) => edit(item.id, item.text, item.delivery) : undefined,
     taskControl: (tool) =>
-      connected &&
-      ownsRun &&
-      session?.activeRun?.id === tool.runId &&
-      tool.taskId &&
-      !tool.endedAt &&
+      foreground(tool) &&
       // A command over in a moment is not worth buttons that would flash.
       now - Date.parse(tool.at) >= 3000
         ? taskSent.has(tool.id)
@@ -1158,10 +1276,7 @@ export default function Conversation({
       sendTask(tool.id);
       stopTask(tool.taskId!);
     },
-    backgroundTool: (tool) => {
-      sendTask(tool.id);
-      backgroundTask(tool.id);
-    },
+    backgroundTool: (tool) => backgroundTools([tool]),
     // The service's clock, which set the deadline; never more than the time limit, should the clocks disagree.
     countdown: (tool) =>
       tool.deadline
@@ -1169,6 +1284,20 @@ export default function Conversation({
         : undefined,
     hold: (tool) => holdApproval(tool.runId, tool.approvalId!),
   };
+  // A parallel command left in the foreground would still block the next model request.
+  // Target only the tasks shown for this turn, even if the request arrives after it ends.
+  const waitedOn = pending.length
+    ? steps
+        .flatMap((step) => (step.kind === 'work' ? step.items : step.kind === 'tool' ? [step] : []))
+        .filter((item): item is Tool => item.kind === 'tool' && foreground(item))
+    : [];
+  const ready = waitedOn.filter((tool) => !taskSent.has(tool.id));
+  const sendNow = waitedOn.length
+    ? {
+        sent: !ready.length,
+        run: () => backgroundTools(ready),
+      }
+    : undefined;
   const scroll = useRef<HTMLDivElement>(null);
   const pullStart = useRef<{ x: number; y: number } | null>(null);
   // A long press by finger keeps the system's own selection and copy: with our menu open its handles could not
@@ -1176,6 +1305,7 @@ export default function Conversation({
   const touched = useRef(false);
   // The view follows new output until the reader moves up from the end, and again once they come back down to it.
   const follow = useRef(true);
+  const covered = !!agents?.active;
   // Shown while not following, as the way back to the end.
   const [away, setAway] = useState(false);
   // Earlier history is inserted above; the anchor keeps the lines being read where they were.
@@ -1213,17 +1343,61 @@ export default function Conversation({
     } catch (error) {
       if (shownSession.current !== session.id) return false;
       if (error instanceof Error && error.name === 'AbortError') return false;
-      setLoadError(error instanceof Error ? error.message : t('session:history.earlierFailed'));
+      setLoadError(
+        error instanceof Error && error.message
+          ? error.message
+          : t('session:history.earlierFailed'),
+      );
       return false;
     }
   };
   useLayoutEffect(() => {
     prependAnchor.current = null;
     setLoadError('');
+    const box = scroll.current;
+    const root = transcriptRoot.current;
+    let pending = reading?.top;
+    let observer: ResizeObserver | undefined;
+    if (reading && pending !== undefined && box && root) {
+      // Markdown can leave the first layout shorter than the saved offset.
+      // Stop retrying once the offset fits, or as soon as the reader scrolls.
+      leave();
+      const restore = () => {
+        if (pending === undefined || box.scrollHeight - box.clientHeight < pending) return;
+        box.scrollTop = pending;
+        lastTop.current = box.scrollTop;
+        cancel();
+      };
+      const cancel = () => {
+        pending = undefined;
+        observer?.disconnect();
+        box.removeEventListener('scroll', cancel);
+      };
+      observer = new ResizeObserver(restore);
+      observer.observe(root);
+      box.addEventListener('scroll', cancel);
+      restore();
+      return () => {
+        reading.top = follow.current ? undefined : (pending ?? box.scrollTop);
+        cancel();
+      };
+    }
     rejoin();
     toEnd();
-  }, [session?.id]);
+    if (reading && box)
+      return () => {
+        reading.top = follow.current ? undefined : box.scrollTop;
+      };
+  }, [session?.id, reading]);
   useLayoutEffect(() => {
+    // The approval banner is an explicit jump to the pending decision. Ordinary Back
+    // keeps the reader's place, or catches up if they were already following the end.
+    if (!covered && agents?.approvalJump.current) {
+      agents.approvalJump.current = false;
+      rejoin();
+      toEnd();
+      return;
+    }
     const anchor = prependAnchor.current;
     if (anchor && anchor.sessionId === session?.id && !history?.loadingEarlier && scroll.current) {
       scroll.current.scrollTop = anchor.top + scroll.current.scrollHeight - anchor.height;
@@ -1233,22 +1407,22 @@ export default function Conversation({
       return;
     }
     if (anchor) return;
-    if (follow.current && !findOpen) toEnd();
+    if (follow.current && !findOpen && !covered) toEnd();
     else if (!follow.current && !findOpen && scroll.current && fromEnd(scroll.current) >= 40)
       setAway(true);
-  }, [events, history?.loadingEarlier, session?.id]);
+  }, [events, history?.loadingEarlier, session?.id, covered]);
   // Heights keep changing after that scroll with nothing new said: a reply's Markdown drawn late, messages the page
   // had only estimated until they came into view (`content-visibility`), a resized window. While following, the
   // view keeps to the end through them.
   useEffect(() => {
     if (!scroll.current || !transcriptRoot.current) return;
     const observer = new ResizeObserver(() => {
-      if (follow.current && !findOpen && !prependAnchor.current) toEnd();
+      if (follow.current && !findOpen && !covered && !prependAnchor.current) toEnd();
     });
     observer.observe(scroll.current);
     observer.observe(transcriptRoot.current);
     return () => observer.disconnect();
-  }, [session?.id, findOpen]);
+  }, [session?.id, findOpen, covered]);
 
   return (
     <FindContext.Provider value={findStore}>
@@ -1262,6 +1436,7 @@ export default function Conversation({
       )}
       {findOpen && session && (
         <ConversationFind
+          highlights={readOnly ? 'subagent' : 'conversation'}
           store={findStore}
           root={transcriptRoot}
           scroll={scroll}
@@ -1497,7 +1672,7 @@ export default function Conversation({
             {history?.hasEarlier && (
               <button
                 type="button"
-                className="history-load"
+                className={readOnly ? 'history-load agent-earlier' : 'history-load'}
                 disabled={!connected || history.loadingEarlier || history.loading}
                 onClick={() => void loadMore()}
               >
@@ -1512,7 +1687,7 @@ export default function Conversation({
                 {t('session:history.syncing')}
               </div>
             )}
-            {turns.length === 0 && !history?.loading && (
+            {turns.length === 0 && !history?.loading && !readOnly && (
               <div className="empty-state">
                 <MessageSquare />
                 <h2>{session.title}</h2>
@@ -1552,6 +1727,9 @@ export default function Conversation({
                 />
               ))}
             </LinkPlace.Provider>
+            {pending.length > 0 && (
+              <PendingMessages messages={pending} now={sendNow} takeBack={takeBack} />
+            )}
             {session.activeRun && background && (
               <div className="background-tasks">
                 <div className="run-indicator" role="status">
@@ -1569,7 +1747,7 @@ export default function Conversation({
                   {tasks.map((task) => (
                     <li key={task.id}>
                       <span>
-                        {task.description || task.kind}
+                        {agentLink(task.id, false, task.description || task.kind)}
                         <TaskLine
                           since={listedAt(task.id)}
                           progress={progress?.[task.id]}
@@ -1600,30 +1778,15 @@ export default function Conversation({
                 )}
               </div>
             )}
-            {/* A terminal holds the session: what it does is recorded here as each of its turns ends. */}
-            {session.activeRun?.surface === 'terminal' && (
-              <div className="run-indicator terminal-held" role="status">
-                <span
-                  className={`running-dot${session.activeRun.activity === 'working' && connected ? ' breathing' : ''}`}
-                />
-                <span className="terminal-held-state">
-                  {session.activeRun.holder
-                    ? t('session:terminal.held', {
-                        holder: session.activeRun.holder,
-                        state: terminalState(t, session.activeRun.activity),
-                      })
-                    : terminalState(t, session.activeRun.activity)}
-                </span>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={!connected || busy}
-                  onClick={() => setContinuing(true)}
-                >
-                  {t('session:terminal.continue')}
-                </button>
-              </div>
-            )}
+            {terminalControl}
+            {/* A draft can hide the input's placeholder when the terminal needs a decision. */}
+            {!terminalControl &&
+              session.activeRun?.surface === 'terminal' &&
+              session.activeRun.activity === 'waiting' && (
+                <div className="run-indicator" role="status">
+                  {t('session:terminal.waiting')}
+                </div>
+              )}
             {session.activeRun &&
               session.activeRun.surface !== 'terminal' &&
               !background &&
@@ -1670,17 +1833,6 @@ export default function Conversation({
         <Menu label={t('session:textMenu')} {...contextMenu} onClose={() => setContextMenu(null)} />
       )}
       {linkCard && !contextMenu && <LinkCardView card={linkCard} />}
-      {continuing && session?.activeRun?.surface === 'terminal' && (
-        <ContinueDialog
-          holder={session.activeRun.holder}
-          working={session.activeRun.activity !== 'idle'}
-          close={() => setContinuing(false)}
-          confirm={() => {
-            setContinuing(false);
-            continueHere();
-          }}
-        />
-      )}
       {leaving && (
         <LeaveDialog
           url={leaving}
