@@ -181,6 +181,17 @@ if manage restore "$archive" --yes > /dev/null 2>&1; then echo 'A newer backup w
 # A host is checked before anything else is done; underscores are fine (see the installer below).
 if manage init --host https://example.com --data "$TEMP/none" > /dev/null 2>&1; then echo 'A URL was taken for a host.' >&2; exit 1; fi
 
+# The Web entry is switched by a request that the service takes when it starts.
+deployment 1.2.3
+mkdir -p "$TEMP/data/state"
+if manage web maybe > /dev/null 2>&1; then echo 'An unknown Web setting was taken.' >&2; exit 1; fi
+manage web on > "$TEMP/said"
+grep -qx on "$TEMP/data/state/web.request"
+grep -q 'cc-tunnel web on\|manage.sh web on' "$TEMP/said"
+manage web off > "$TEMP/said"
+grep -qx off "$TEMP/data/state/web.request"
+rm -f "$TEMP/data/state/web.request"
+
 # What the scripts say is in Chinese, or in English once CC_TUNNEL_LANG=en asks for it, which the commands
 # after it keep, and an upgrade too; =zh goes back. Nothing in English is left in Chinese.
 chinese() { LC_ALL=C.UTF-8 grep -qP '[\x{3000}-\x{9fff}\x{ff00}-\x{ffef}]' "$@"; }

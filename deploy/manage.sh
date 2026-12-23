@@ -26,6 +26,7 @@ usage() {
   manage.sh from-source                       改为用这里的源码在本机构建镜像，不再跟随发布（install-source.sh 用）
   manage.sh client INSTALLER_EXE              向连接的客户端提供一个 Windows 安装包
   manage.sh token [SECRET]                    更换服务凭据（省略时随机生成）并重启
+  manage.sh web [on|off]                      启用或关闭网页版并重启；省略时只显示状态
   manage.sh release-token [FILE]              保存跟随发布用的只读 GitHub 令牌（省略：删除）
   manage.sh backup [FILE|DIRECTORY]            把全部数据存成一个 .tar.gz（默认：当前目录下带日期的文件）
   manage.sh restore BACKUP [--yes]            用备份替换这套部署的数据，替换前先另存
@@ -59,6 +60,7 @@ Usage:
   manage.sh from-source                       build the image here from these sources, follow no releases (for install-source.sh)
   manage.sh client INSTALLER_EXE              offer a Windows installer to connected clients
   manage.sh token [SECRET]                    replace the service token (random when omitted) and restart
+  manage.sh web [on|off]                      turn browser access on or off and restart; alone, show its state
   manage.sh release-token [FILE]              save a read-only GitHub token for following releases (none: remove)
   manage.sh backup [FILE|DIRECTORY]            save all data in one .tar.gz (default: a dated file here)
   manage.sh restore BACKUP [--yes]            replace this deployment's data with a backup, saving it first
@@ -286,6 +288,22 @@ ask() {
   read -r -p "$prompt${default:+ [$default]}: " answer
   printf '%s' "${answer:-$default}"
 }
+web_url() { local url="${CONNECTION_URL#wss://}"; printf 'https://%s' "${url%ws}"; }
+# Whether the page opens at the default address. A domain or path set in the desktop client moves it elsewhere.
+web_open() {
+  local url host scheme=https
+  url="$(web_url)"; host="${url#https://}"; host="${host%/}"
+  [[ "$MODE" != nginx ]] || scheme=http
+  [[ "$(curl -sk -m 5 -o /dev/null -w '%{http_code}' -H "Host: $host" "$scheme://127.0.0.1:$CONTROL_PORT/" 2>/dev/null)" = 200 ]]
+}
+web_state() {
+  if web_open; then
+    say "  网页版     $(web_url)" "  Browser access                   $(web_url)"
+  else
+    say "  网页版     默认地址未启用（启用：sudo $(self) web on）" \
+      "  Browser access                   not on at the default address (turn on: sudo $(self) web on)"
+  fi
+}
 # Everything the client and the administrator need after an install or upgrade.
 summary() {
   local id fingerprint port state
@@ -304,6 +322,7 @@ summary() {
   say "  证书指纹   $fingerprint" "  Service certificate fingerprint  $fingerprint"
   say "  服务凭据   $(sed -n "s/^PROXY_TOKEN='\(.*\)'$/\1/p" "$DATA_DIR/config/service.env")" \
     "  Service token                    $(sed -n "s/^PROXY_TOKEN='\(.*\)'$/\1/p" "$DATA_DIR/config/service.env")"
+  web_state
   say "服务器" "Server"
   say "  入口模式   $MODE" "  Entry mode                       $MODE"
   say "  需放行端口 $port" "  Port to open                     $port"
@@ -596,6 +615,28 @@ case "$command" in
     service_var PROXY_TOKEN "$TOKEN"
     if running; then dc restart; wait_healthy; fi
     summary ;;
+  web)
+    # The service takes the request when it starts. The setting in the desktop client stays the same one.
+    [[ $# -le 1 && "${1:-on}" =~ ^(on|off)$ ]] || fail "用法：web [on|off]" "Usage: web [on|off]"
+    if [[ $# = 1 ]]; then
+      [[ -d "$DATA_DIR/state" ]] || fail "没有服务数据目录 $DATA_DIR/state。" "No service data in $DATA_DIR/state."
+      printf '%s\n' "$1" > "$DATA_DIR/state/web.request"
+      [[ "$(id -u)" != 0 ]] || chown 1000:1000 "$DATA_DIR/state/web.request"
+      if ! running; then
+        say "已保存，服务下次启动时生效。" "Saved; it applies when the service next starts."
+        exit
+      fi
+      dc restart; wait_healthy
+      if [[ "$1" = off ]]; then say "网页版已关闭。" "Browser access is off."; exit; fi
+    fi
+    web_state
+    if [[ "${1:-}" = on ]]; then
+      say "用服务凭据登录。建议在桌面客户端“设置 → 浏览器访问”开启两步验证。" \
+        "Sign in with the service token. Two-step verification is recommended: Settings → Browser access in the desktop client."
+      [[ "$MODE" != nginx ]] || say "还需要在 nginx 里转发网页，见 docs/server-web.md。" \
+        "nginx must also forward the page; see docs/server-web.md."
+    fi
+    ;;
   release-token)
     # Read-only access to the releases of a private repository; without an argument the token is removed.
     [[ $# -le 1 ]] || fail "最多指定一个令牌文件。" "Specify at most one token file."

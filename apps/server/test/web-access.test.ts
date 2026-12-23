@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, request } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -794,6 +802,28 @@ test('strict protocol and stored settings reject unknown or incomplete fields', 
   assert.throws(() => f.command({ type: 'web.settings.update', values: { unknown: true } }));
   f.database.prepare('UPDATE web_settings SET settings = ? WHERE id = 1').run('{}');
   assert.throws(() => f.restart());
+});
+
+test('a request left on the server switches web access once, and the desktop decides afterwards', async (t) => {
+  const f = await fixture(t);
+  const file = join(f.directory, 'web.request');
+  assert.equal(f.web.enabled, false);
+  writeFileSync(file, 'on\n');
+  f.restart();
+  assert.equal(f.web.enabled, true);
+  assert.equal(existsSync(file), false);
+  f.restart();
+  assert.equal(f.web.enabled, true);
+  await f.web.execute(
+    { type: 'web.settings.update', values: { enabled: false }, requestId: randomUUID() },
+    context,
+  );
+  f.restart();
+  assert.equal(f.web.enabled, false);
+  writeFileSync(file, 'nonsense');
+  f.restart();
+  assert.equal(f.web.enabled, false);
+  assert.equal(existsSync(file), false);
 });
 
 test('managed web access opens at the gateway root and still requires authentication', (t) => {

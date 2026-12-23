@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
-import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
@@ -148,6 +149,7 @@ export class WebAccess {
       .run(JSON.stringify(defaults), randomUUID());
     const row = this.record();
     this.settings = webStoredSettingsSchema.parse(JSON.parse(row.settings));
+    this.requested();
     if (options.managedWeb)
       this.settings = { ...this.settings, enabled: true, domain: '', path: '' };
     this.serverDeviceId = z.uuid().parse(row.device_id);
@@ -159,6 +161,21 @@ export class WebAccess {
     });
     options.database.prepare('DELETE FROM web_sessions WHERE token_hash != ?').run(this.tokenHash);
     this.sweep();
+  }
+
+  // `cc-tunnel web on|off` on the server leaves its wish in this file for the next start. It is taken once, so that
+  // the desktop's setting has the last word afterwards.
+  private requested() {
+    const file = join(this.options.dataDir, 'web.request');
+    if (!existsSync(file)) return;
+    const wish = readFileSync(file, 'utf8').trim();
+    if (wish === 'on' || wish === 'off') {
+      this.settings = { ...this.settings, enabled: wish === 'on' };
+      this.options.database
+        .prepare('UPDATE web_settings SET settings = ? WHERE id = 1')
+        .run(JSON.stringify(this.settings));
+    }
+    rmSync(file, { force: true });
   }
 
   private get https() {
