@@ -173,6 +173,7 @@ contextBridge.exposeInMainWorld('desktop', {
   upgradeService: (config) => invoke('service:upgrade', config),
   openRoxy: () => invoke('workspace:roxy'),
   roxyLocal: (input) => invoke('workspace:roxy-local', input),
+  roxyKey: (forget) => invoke('workspace:roxy-key', forget),
   openInCctun: (request) => invoke('cctun:open', request),
   onServiceUpgrade: (callback) => {
     const listener = (_event, update) => callback(update);

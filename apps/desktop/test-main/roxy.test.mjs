@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { roxyAction } from '../electron/roxy.cjs';
+import { keyStore, roxyAction } from '../electron/roxy.cjs';
 
 const request = {
   action: 'open',
@@ -74,6 +74,54 @@ test('local API only receives the selected profile and returns a sanitized statu
   redirect = true;
   assert.equal(await roxyAction({ action: 'health', port, token: request.token }), 'unavailable');
   assert.equal(calls.length, 3);
+});
+
+test('a team ID of 17 digits is passed on digit for digit', async () => {
+  const workspaceId = '12345678901234567';
+  const sent = [];
+  const call = async (_port, target) => {
+    sent.push(target);
+    return 'ok';
+  };
+  assert.equal(await roxyAction({ ...request, workspaceId }, () => true, call), 'opened');
+  assert.equal(sent[1].workspaceId, workspaceId);
+});
+
+test('the local key is kept encrypted on request, used without returning it, and can be forgotten', async () => {
+  let kept;
+  let available = true;
+  const crypto = {
+    isEncryptionAvailable: () => available,
+    encryptString: (text) => Buffer.from([...text].reverse().join('')),
+    decryptString: (data) => {
+      if (!available) throw new Error('locked');
+      return [...data.toString()].reverse().join('');
+    },
+  };
+  const store = keyStore({ read: () => kept, write: (value) => (kept = value), crypto });
+  const input = { action: 'health', port: 50000, token: 'test-only-local-key' };
+  const uses = [];
+  const act = (result) => (request) => {
+    uses.push(request);
+    return result;
+  };
+  await store.run(input, act('ok'));
+  assert.equal(kept, undefined, 'not without being asked');
+  for (const result of ['denied', 'unavailable', 'invalid', 'timeout'])
+    await store.run({ ...input, remember: true }, act(result));
+  assert.equal(kept, undefined, 'not one RoxyBrowser did not take');
+  await store.run({ ...input, remember: true }, act('team'));
+  assert.deepEqual(store.state(), { available: true, saved: true });
+  assert.doesNotMatch(Buffer.from(kept, 'base64').toString(), /test-only/);
+  assert.equal(await store.run({ ...input, token: '', saved: true }, act('ok')), 'ok');
+  assert.deepEqual(uses.at(-1), input);
+  assert.deepEqual(store.forget(), { available: true, saved: false });
+  await store.run({ ...input, remember: true }, act('ok'));
+  available = false;
+  assert.equal(await store.run({ ...input, saved: true }, assert.fail), 'noKey');
+  assert.equal(kept, undefined);
+  await store.run({ ...input, remember: true }, act('ok'));
+  assert.equal(kept, undefined, 'never unencrypted');
 });
 
 test('profile creation uses the same local port and key validation before dispatch', async () => {

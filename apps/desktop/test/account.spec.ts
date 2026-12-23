@@ -338,3 +338,57 @@ test('employee preview separates network, profile and authorization without real
   await expect(setup).not.toContainText('示例团队');
   await expect(setup).toContainText('当前使用 API key');
 });
+
+test('the RoxyBrowser key is typed once and stays on this computer', async ({ page }) => {
+  await page.goto('/workspace-demo.html');
+  await page.evaluate(async () => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    const { createElement } = (await load('/@id/react')).default;
+    const { createRoot } = (await load('/@id/react-dom/client')).default;
+    const { WorkspaceSetup } = await load('/src/WorkspaceSetup.tsx');
+    let saved = false;
+    const inputs: Record<string, unknown>[] = [];
+    Object.assign(window, { inputs });
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    createRoot(host).render(
+      createElement(WorkspaceSetup, {
+        workspace: { id: 'alice', mode: 'terminal', network: 'proxy' },
+        account: null,
+        connected: true,
+        check: async () => {},
+        roxy: async (input: Record<string, unknown>) => {
+          inputs.push(input);
+          saved ||= input.remember === true;
+          return input.workspaceId === '' ? 'team' : 'ok';
+        },
+        roxyKey: async (forget?: boolean) => {
+          if (forget) saved = false;
+          return { available: true, saved };
+        },
+      }),
+    );
+  });
+  const setup = page.getByRole('region', { name: '工作空间设置' });
+  const key = setup.getByLabel('Roxy 本机 API Key');
+  const create = setup.getByRole('button', { name: '创建窗口', exact: true });
+  await expect(setup.getByLabel('加密保存在这台电脑')).toBeChecked();
+  await expect(create).toBeDisabled();
+  await key.fill('test-only-local-key');
+  await create.click();
+  await expect(setup).toContainText('未找到唯一团队');
+  await expect(setup).toContainText('Roxy API 密钥已保存在这台电脑');
+  await expect(key).toHaveCount(0);
+  await setup.locator('.workspace-local summary').click();
+  await setup.getByLabel('Roxy 工作空间 ID').fill('12345678901234567');
+  await create.click();
+  await expect(setup).toContainText('本机接口已响应');
+  expect(await page.evaluate(() => (window as unknown as { inputs: unknown[] }).inputs)).toEqual([
+    expect.objectContaining({ token: 'test-only-local-key', remember: true, workspaceId: '' }),
+    expect.objectContaining({ token: '', saved: true, workspaceId: '12345678901234567' }),
+  ]);
+  await page.screenshot({ path: resolve(screenshots, 'roxy-key.png') });
+  await setup.getByRole('button', { name: '清除密钥', exact: true }).click();
+  await expect(key).toBeVisible();
+  await expect(create).toBeDisabled();
+});

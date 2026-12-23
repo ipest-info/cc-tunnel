@@ -68,7 +68,7 @@ async function roxyAction(input, confirm, call = local, create) {
   if (
     action !== 'open' ||
     typeof workspaceId !== 'string' ||
-    !/^[1-9]\d{0,15}$/.test(workspaceId) ||
+    !/^[1-9]\d{0,19}$/.test(workspaceId) ||
     typeof dirId !== 'string' ||
     !/^[a-zA-Z0-9_-]{1,100}$/.test(dirId)
   )
@@ -86,4 +86,38 @@ async function roxyAction(input, confirm, call = local, create) {
     opening.delete(key);
   }
 }
-module.exports = { roxyAction };
+
+// The key stays on this computer when the employee asks, encrypted for their system account. The window learns
+// only whether there is one. `read` and `write` keep the encrypted text, `crypto` is Electron's safeStorage.
+const refused = ['denied', 'invalid', 'unavailable', 'timeout'];
+function keyStore({ read, write, crypto }) {
+  const state = () => ({ available: crypto.isEncryptionAvailable(), saved: !!read() });
+  return {
+    state,
+    forget() {
+      write(undefined);
+      return state();
+    },
+    // Runs an action with the key typed now, or with the kept one. A typed key is kept once RoxyBrowser took it.
+    async run({ saved, remember, ...input }, act) {
+      if (saved) {
+        try {
+          input.token = crypto.decryptString(Buffer.from(read(), 'base64'));
+        } catch {
+          write(undefined);
+          return 'noKey';
+        }
+      }
+      const result = await act(input);
+      if (
+        !saved &&
+        remember === true &&
+        !refused.includes(result) &&
+        crypto.isEncryptionAvailable()
+      )
+        write(crypto.encryptString(input.token).toString('base64'));
+      return result;
+    },
+  };
+}
+module.exports = { roxyAction, keyStore };

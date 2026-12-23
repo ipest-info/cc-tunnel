@@ -95,8 +95,11 @@ declare global {
       };
       copyText: (text: string) => Promise<void>;
       openRoxy: () => Promise<void>;
+      // Whether this computer keeps the RoxyBrowser key; `true` forgets it. The key itself never comes back.
+      roxyKey: (forget?: boolean) => Promise<{ available: boolean; saved: boolean }>;
       roxyLocal: (
-        input:
+        // `saved` uses the kept key instead of `token`, `remember` keeps the one given.
+        input: { saved?: boolean; remember?: boolean } & (
           | {
               port: number;
               token: string;
@@ -105,7 +108,8 @@ declare global {
               id: string;
             }
           | { port: number; token: string; action: 'health' }
-          | { port: number; token: string; action: 'open'; workspaceId: string; dirId: string },
+          | { port: number; token: string; action: 'open'; workspaceId: string; dirId: string }
+        ),
       ) => Promise<
         | 'ok'
         | 'opened'
@@ -121,6 +125,7 @@ declare global {
         | 'busy'
         | 'timeout'
         | 'invalid'
+        | 'noKey'
       >;
       openExternal: (url: string) => Promise<void>;
       openWeb: (url: string) => Promise<void>;

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ExternalLink,
   RefreshCw,
@@ -47,17 +47,20 @@ function TerminalLoginGuide() {
 }
 
 type LocalRoxy = NonNullable<Window['desktop']>['roxyLocal'];
+type RoxyKey = NonNullable<Window['desktop']>['roxyKey'];
 
 // The employee selects the port and any existing profile. New profiles use the workspace
 // proxy only after native confirmation. Roxy credentials never go to the workspace.
 function RoxyLocal({
   run,
+  keep,
   reset,
   demo,
   workspace,
 }: {
   workspace: Workspace;
   run: LocalRoxy;
+  keep?: RoxyKey;
   reset: () => void;
   demo: boolean;
 }) {
@@ -69,8 +72,19 @@ function RoxyLocal({
   const [profile, setProfile] = useState('');
   const [result, setResult] = useState<Awaited<ReturnType<LocalRoxy>>>();
   const [pending, setPending] = useState(false);
+  const [kept, setKept] = useState({ available: false, saved: false });
+  const [remember, setRemember] = useState(true);
+  const ready = demo || kept.saved || hasKey;
+  async function readKept(forget = false) {
+    try {
+      if (keep) setKept(await keep(forget));
+    } catch {
+      setKept({ available: false, saved: false });
+    }
+  }
+  useEffect(() => void readKept(), []);
   const valid = /^\d{4,5}$/.test(port) && Number(port) >= 1024 && Number(port) <= 65535;
-  const complete = valid && /^[1-9]\d{0,15}$/.test(team) && /^[A-Za-z0-9_-]{1,100}$/.test(profile);
+  const complete = valid && /^[1-9]\d{0,19}$/.test(team) && /^[A-Za-z0-9_-]{1,100}$/.test(profile);
   function clearKey() {
     if (keyField.current) keyField.current.value = '';
     setHasKey(false);
@@ -83,9 +97,10 @@ function RoxyLocal({
   }
   async function act(action: 'health' | 'create' | 'open') {
     if (pending) return;
-    const token = demo ? 'demo-only' : keyField.current?.value.trim();
+    const token = demo ? 'demo-only' : (keyField.current?.value.trim() ?? '');
+    const key = kept.saved ? { saved: true } : { remember: kept.available && remember };
     clearKey();
-    if (!token) return;
+    if (!token && !kept.saved) return;
     setPending(true);
     setResult(undefined);
     if (action !== 'health') reset();
@@ -96,37 +111,73 @@ function RoxyLocal({
             ? {
                 action,
                 token,
+                ...key,
                 port: Number(port),
                 id: workspace.id,
                 workspaceId: team,
               }
             : action === 'open'
-              ? { action: 'open', token, port: Number(port), workspaceId: team, dirId: profile }
-              : { action: 'health', token, port: Number(port) },
+              ? {
+                  action: 'open',
+                  token,
+                  ...key,
+                  port: Number(port),
+                  workspaceId: team,
+                  dirId: profile,
+                }
+              : { action: 'health', token, ...key, port: Number(port) },
         ),
       );
     } catch {
       setResult(action === 'create' ? 'createUnknown' : 'unavailable');
     } finally {
+      await readKept();
       setPending(false);
     }
   }
   const creatable = workspace.network === 'proxy';
   return (
     <div className="roxy-create">
-      <p>{t('account:setup.copyKey')}</p>
-      <label className="workspace-key">
-        {t('account:setup.localKey')}
-        <input
-          type="password"
-          autoComplete="off"
-          maxLength={512}
-          ref={keyField}
-          disabled={pending || demo}
-          placeholder={demo ? '••••••••••••' : undefined}
-          onChange={(e) => setHasKey(!!e.target.value.trim())}
-        />
-      </label>
+      {kept.saved ? (
+        <div className="workspace-actions">
+          <span>{t('account:setup.keySaved')}</span>
+          <button
+            type="button"
+            className="button secondary"
+            disabled={pending}
+            onClick={() => void readKept(true)}
+          >
+            {t('account:setup.keyForget')}
+          </button>
+        </div>
+      ) : (
+        <>
+          <p>{t('account:setup.copyKey')}</p>
+          <label className="workspace-key">
+            {t('account:setup.localKey')}
+            <input
+              type="password"
+              autoComplete="off"
+              maxLength={512}
+              ref={keyField}
+              disabled={pending || demo}
+              placeholder={demo ? '••••••••••••' : undefined}
+              onChange={(e) => setHasKey(!!e.target.value.trim())}
+            />
+          </label>
+          {kept.available && (
+            <label>
+              <input
+                type="checkbox"
+                checked={remember}
+                disabled={pending}
+                onChange={(e) => setRemember(e.target.checked)}
+              />
+              {t('account:setup.keyRemember')}
+            </label>
+          )}
+        </>
+      )}
       {creatable ? (
         <div className="workspace-actions">
           <button
@@ -134,9 +185,9 @@ function RoxyLocal({
             className="button primary"
             disabled={
               pending ||
-              (!demo && !hasKey) ||
+              !ready ||
               !valid ||
-              (!!team && !/^[1-9]\d{0,15}$/.test(team)) ||
+              (!!team && !/^[1-9]\d{0,19}$/.test(team)) ||
               result === 'created' ||
               result === 'createUnknown' ||
               result === 'checkList'
@@ -181,7 +232,7 @@ function RoxyLocal({
             {t('account:setup.team')}
             <input
               inputMode="numeric"
-              maxLength={16}
+              maxLength={20}
               autoComplete="off"
               value={team}
               placeholder="workspaceId"
@@ -205,7 +256,7 @@ function RoxyLocal({
           <button
             type="button"
             className="button secondary"
-            disabled={pending || !valid || (!demo && !hasKey)}
+            disabled={pending || !valid || !ready}
             onClick={() => void act('health')}
           >
             {t('account:setup.localCheck')}
@@ -214,11 +265,7 @@ function RoxyLocal({
             type="button"
             className="button secondary"
             disabled={
-              pending ||
-              (!demo && !hasKey) ||
-              !complete ||
-              result === 'opened' ||
-              result === 'uncertain'
+              pending || !ready || !complete || result === 'opened' || result === 'uncertain'
             }
             onClick={() => void act('open')}
           >
@@ -239,6 +286,7 @@ export function WorkspaceSetup({
   check,
   probe,
   roxy = window.desktop?.roxyLocal,
+  roxyKey = window.desktop?.roxyKey,
   demo = false,
   launch = window.desktop?.openRoxy,
 }: {
@@ -249,6 +297,7 @@ export function WorkspaceSetup({
   check: () => Promise<unknown>;
   probe?: () => Promise<WorkspaceNetwork>;
   roxy?: LocalRoxy;
+  roxyKey?: RoxyKey;
   demo?: boolean;
   launch?: () => Promise<void>;
 }) {
@@ -338,6 +387,7 @@ export function WorkspaceSetup({
               workspace={workspace}
               demo={demo}
               run={roxy}
+              keep={demo ? undefined : roxyKey}
               reset={() => setConfirmed(false)}
             />
           )}

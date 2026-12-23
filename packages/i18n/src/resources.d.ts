@@ -36,7 +36,7 @@ export type Resources = {
       probeHelp: '从服务端访问 api.anthropic.com。收到响应只说明网络有回包，未验证账号、模型或额度。';
       askAdmin: '当前服务未提供自检，请联系管理员测试工作空间出网。';
       local: '多个团队、修改端口或打开已有窗口';
-      localHint: '默认端口 50000。多个团队时先填 Roxy 工作空间 ID，再粘贴密钥创建。只有打开已有窗口才需要窗口 ID。每次操作后密钥清空。';
+      localHint: '默认端口 50000。多个团队时先填 Roxy 工作空间 ID，再创建窗口。只有打开已有窗口才需要窗口 ID。没有保存的密钥会在每次操作后清空。';
       port: '本机端口';
       team: 'Roxy 工作空间 ID';
       profile: '窗口 ID';
@@ -55,9 +55,10 @@ export type Resources = {
         busy: '窗口操作正在进行。';
         timeout: '本机接口响应超时。';
         invalid: '请核对端口和窗口信息。';
+        noKey: '无法读取已保存的密钥，请重新粘贴。';
         created: '已创建。回到 RoxyBrowser，测试代理并手动打开本人窗口。';
         createUnknown: '创建结果待核实。请先查看 RoxyBrowser 窗口和代理，不要重复创建。';
-        team: '未找到唯一团队。请展开下方选项，填写 Roxy 工作空间 ID，再粘贴密钥。';
+        team: '未找到唯一团队。请展开下方选项，填写 Roxy 工作空间 ID 后重试。';
         proxy: '无法读取当前工作空间的有效代理。请检查连接、服务端版本及代理账密，禁止直连。';
         checkList: '窗口已存在或无法核对列表。请到 RoxyBrowser 核对本人窗口，不要重复创建。';
       };
@@ -71,7 +72,10 @@ export type Resources = {
         certificate: '证书验证失败，请联系管理员检查证书。';
         check: '检测未完成，请检查连接后重试。';
       };
-      localKey: 'Roxy 本机 API Key（仅本次操作）';
+      localKey: 'Roxy 本机 API Key';
+      keyRemember: '加密保存在这台电脑，下次不用再输入';
+      keySaved: 'Roxy API 密钥已保存在这台电脑';
+      keyForget: '清除密钥';
       copyKey: '在 RoxyBrowser 左侧找到「API & AI MCP」→「API 配置」，开启本机 API，复制 API 密钥。回到这里粘贴，不要填工作空间连接凭据。';
       target: '{{name}} · 使用工作空间代理';
       create: '创建窗口';
@@ -5458,6 +5462,7 @@ export type Messages = {
   'account:setup.roxy.busy': Record<string, never>;
   'account:setup.roxy.timeout': Record<string, never>;
   'account:setup.roxy.invalid': Record<string, never>;
+  'account:setup.roxy.noKey': Record<string, never>;
   'account:setup.roxy.created': Record<string, never>;
   'account:setup.roxy.createUnknown': Record<string, never>;
   'account:setup.roxy.team': Record<string, never>;
@@ -5472,6 +5477,9 @@ export type Messages = {
   'account:setup.error.certificate': Record<string, never>;
   'account:setup.error.check': Record<string, never>;
   'account:setup.localKey': Record<string, never>;
+  'account:setup.keyRemember': Record<string, never>;
+  'account:setup.keySaved': Record<string, never>;
+  'account:setup.keyForget': Record<string, never>;
   'account:setup.copyKey': Record<string, never>;
   'account:setup.target': { name: Value };
   'account:setup.create': Record<string, never>;

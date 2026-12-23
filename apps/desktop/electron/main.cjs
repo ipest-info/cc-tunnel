@@ -17,6 +17,7 @@ const {
   protocol,
 } = require('electron');
 const path = require('node:path');
+const { roxyAction, keyStore } = require('./roxy.cjs');
 const {
   closeSync,
   existsSync,
@@ -895,8 +896,19 @@ handle('workspace:roxy', async () => {
   const installed = paths.find((candidate) => candidate && existsSync(candidate));
   if (!installed || (await shell.openPath(installed))) throw new Error('RoxyBrowser unavailable');
 });
-handle('workspace:roxy-local', async (event, input) => {
-  const { roxyAction } = require('./roxy.cjs');
+// RoxyBrowser is the computer's, so every connection uses the same key.
+const roxyKeys = keyStore({
+  read: () => readComputer().roxyKey,
+  write: (roxyKey) => writeComputer({ roxyKey }),
+  crypto: safeStorage,
+});
+handle('workspace:roxy-key', (_event, forget) =>
+  forget === true ? roxyKeys.forget() : roxyKeys.state(),
+);
+handle('workspace:roxy-local', (event, input) =>
+  roxyKeys.run(input ?? {}, (request) => roxyLocal(event, request)),
+);
+async function roxyLocal(event, input) {
   const connection = bridge;
   return roxyAction(
     input,
@@ -936,7 +948,7 @@ handle('workspace:roxy-local', async (event, input) => {
       });
     },
   );
-});
+}
 handle('cctun:open', async (_event, request) => {
   const { openSession } = await import(pathToFileURL(path.join(__dirname, 'cctun.mjs')).href);
   return openSession(request, { version: app.getVersion(), own: ownCctun() });
