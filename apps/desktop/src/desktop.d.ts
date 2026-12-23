@@ -94,33 +94,11 @@ declare global {
         ) => () => void;
       };
       copyText: (text: string) => Promise<void>;
-      openRoxy: () => Promise<void>;
-      roxyLocal: (
-        input:
-          | {
-              port: number;
-              token: string;
-              action: 'create';
-              workspaceId: string;
-              id: string;
-            }
-          | { port: number; token: string; action: 'health' }
-          | { port: number; token: string; action: 'open'; workspaceId: string; dirId: string },
+      // Starts this computer's Chrome or Edge in the workspace's own profile, through the workspace's proxy.
+      openWorkspaceBrowser: (
+        id: string,
       ) => Promise<
-        | 'ok'
-        | 'opened'
-        | 'created'
-        | 'team'
-        | 'proxy'
-        | 'checkList'
-        | 'createUnknown'
-        | 'unavailable'
-        | 'denied'
-        | 'uncertain'
-        | 'cancelled'
-        | 'busy'
-        | 'timeout'
-        | 'invalid'
+        'opened' | 'noBrowser' | 'proxy' | 'proxyAuth' | 'proxyFailed' | 'busy' | 'failed'
       >;
       openExternal: (url: string) => Promise<void>;
       openWeb: (url: string) => Promise<void>;

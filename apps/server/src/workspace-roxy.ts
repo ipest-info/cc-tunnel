@@ -4,7 +4,7 @@ import { workspaceProxySchema } from '@cc-tunnel/protocol';
 
 // Only the isolated relay holds proxy credentials. It redeems this short-lived,
 // single-use challenge at the fixed service on its private Compose network. Never
-// send the workspace bearer token to the relay or the Roxy key to this service.
+// send the workspace bearer token to the relay.
 export function roxyExchange(relay = 'http://egress-only:3128') {
   const pending = new Set<string>();
   return {

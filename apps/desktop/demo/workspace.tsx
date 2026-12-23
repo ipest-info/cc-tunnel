@@ -75,7 +75,6 @@ function EmployeeDemo() {
         </div>
         <WorkspaceSetup
           key={version}
-          demo
           connected
           workspace={
             api
@@ -98,14 +97,7 @@ function EmployeeDemo() {
                   checkedAt: Date.now(),
                 }
           }
-          launch={async () =>
-            setNotice(
-              '模拟打开 RoxyBrowser。请选择本人的窗口，测试工作空间代理，随后勾选浏览器网络确认。',
-            )
-          }
-          roxy={async (input) =>
-            input.action === 'create' ? 'created' : input.action === 'open' ? 'opened' : 'ok'
-          }
+          startBrowser={async () => (scenario === 'auth' ? 'proxyAuth' : 'opened')}
           openTerminal={async () => {
             setTerminal(true);
             setNotice('已模拟打开官方终端并完成本人授权。点击「重新检查」获取模拟登录结果。');

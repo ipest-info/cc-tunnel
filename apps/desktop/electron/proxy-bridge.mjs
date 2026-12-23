@@ -799,7 +799,7 @@ export async function openProxyBridge(
     url: `ws://127.0.0.1:${server.address().port}/bridge/${nonce}`,
     close,
     downloadInstaller,
-    // Only a confirmed native action may request the proxy from this live desktop session.
+    // For the browser the user starts (see workspace-browser.cjs); never handed to the window.
     async workspaceProxy(id) {
       if (
         !binaries.desktop ||

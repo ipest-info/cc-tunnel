@@ -237,7 +237,7 @@ for (const mode of ['terminal', 'api-key'] as const) {
     await expect(page.getByRole('button', { name: 'Setup token 登录', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '添加 API key', exact: true })).toBeVisible();
     if (mode === 'terminal') {
-      await expect(setup).toContainText('使用当前工作空间的代理地址和账密');
+      await expect(setup).toContainText('使用当前工作空间的代理和账密');
       await expect(setup).not.toContainText('Office A');
       expect(requests).not.toContain('workspace.check');
       await setup.getByRole('button', { name: '测试出网' }).click();
@@ -251,7 +251,7 @@ for (const mode of ['terminal', 'api-key'] as const) {
       await setup.getByRole('button', { name: '重新检查' }).click();
       await expect(setup).toContainText('账号已登录 · Example');
     } else {
-      await expect(setup).toContainText('RoxyBrowser');
+      await expect(setup).toContainText('启动浏览器');
       await expect(setup).toContainText('当前服务未提供自检');
       await expect(setup).toContainText('等待本人登录');
     }
@@ -289,7 +289,7 @@ test('employee preview separates network, profile and authorization without real
 }) => {
   await page.goto('/workspace-demo.html');
   const setup = page.getByRole('region', { name: '工作空间设置' });
-  await expect(setup).toContainText('使用当前工作空间的代理地址和账密');
+  await expect(setup).toContainText('使用当前工作空间的代理和账密');
   await expect(setup).not.toContainText('Office A');
   await page.screenshot({ path: resolve(screenshots, 'workspace-onboarding.png'), fullPage: true });
   const button = (name: string) => setup.getByRole('button', { name, exact: true });
@@ -300,20 +300,12 @@ test('employee preview separates network, profile and authorization without real
   await page.getByLabel('模拟网络场景').selectOption('ok');
   await button('测试出网').click();
   await expect(setup).toContainText('HTTP 200');
-  await expect(setup).toContainText('API & AI MCP');
-  await expect(setup.locator('input[type=password]')).toBeDisabled();
-  await button('创建窗口').click();
-  await expect(setup).toContainText('已创建');
-  await expect(button('创建窗口')).toBeDisabled();
-  await expect(button('打开官方终端')).toBeEnabled();
-  await setup.locator('.workspace-local summary').click();
-  await button('检查本机接口').click();
-  await expect(setup).toContainText('本机接口已响应');
-  await setup.getByLabel('Roxy 工作空间 ID').fill('104');
-  await setup.getByLabel('窗口 ID', { exact: true }).fill('example');
-  await button('打开指定窗口').click();
-  await expect(setup).toContainText('已请求打开窗口');
-  await expect(button('打开官方终端')).toBeEnabled();
+  await page.getByLabel('模拟网络场景').selectOption('auth');
+  await button('启动浏览器').click();
+  await expect(setup).toContainText('代理拒绝了账号或密码，浏览器未启动');
+  await page.getByLabel('模拟网络场景').selectOption('ok');
+  await button('启动浏览器').click();
+  await expect(setup).toContainText('浏览器已启动，请核对三个检测页面');
   await setup.getByRole('checkbox').check();
   await button('打开官方终端').click();
   const guide = setup.locator('.terminal-login-guide');
@@ -334,7 +326,46 @@ test('employee preview separates network, profile and authorization without real
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByLabel('员工与授权方式').selectOption('api');
-  await expect(setup).toContainText('RoxyBrowser');
+  await expect(setup).toContainText('启动浏览器');
   await expect(setup).not.toContainText('示例团队');
   await expect(setup).toContainText('当前使用 API key');
+});
+
+test('the browser starts for this workspace only, and says why it did not', async ({ page }) => {
+  await page.goto('/workspace-demo.html');
+  await page.evaluate(async () => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    const { createElement } = (await load('/@id/react')).default;
+    const { createRoot } = (await load('/@id/react-dom/client')).default;
+    const { WorkspaceSetup } = await load('/src/WorkspaceSetup.tsx');
+    const started: string[] = [];
+    Object.assign(window, { started });
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    createRoot(host).render(
+      createElement(WorkspaceSetup, {
+        workspace: { id: 'alice', mode: 'terminal', network: 'proxy' },
+        account: null,
+        connected: true,
+        check: async () => {},
+        startBrowser: async (id: string) => {
+          started.push(id);
+          return started.length === 1 ? 'noBrowser' : 'opened';
+        },
+      }),
+    );
+  });
+  const setup = page.getByRole('region', { name: '工作空间设置' });
+  const start = setup.getByRole('button', { name: '启动浏览器', exact: true });
+  await start.click();
+  await expect(setup).toContainText('请先安装 Google Chrome');
+  await setup.getByRole('checkbox').check();
+  await start.click();
+  await expect(setup).toContainText('浏览器已启动');
+  // A new window is to be checked again.
+  await expect(setup.getByRole('checkbox')).not.toBeChecked();
+  expect(await page.evaluate(() => (window as unknown as { started: string[] }).started)).toEqual([
+    'alice',
+    'alice',
+  ]);
 });

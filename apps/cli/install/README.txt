@@ -12,8 +12,8 @@ cctun：在自己的终端里使用 CC Tunnel 服务端上的原版 Claude Code�
   cctun -r             从这个项目的会话里选一个
   cctun --help         全部命令
 
-RoxyBrowser（仅个人授权）
-  先读 roxy/README.md，再用对应平台的脚本。请保留整个 roxy/ 目录。
+图文教程
+  见 guide/README.md（桌面版）和 guide/CLI.md（命令行）。
 
 cctun 的版本须与服务端相同。cctun upgrade 升级服务端，再把 cctun 换成与服务端相同的版本。
 卸载：删除安装目录（Windows 为 %LOCALAPPDATA%\Programs\cctun，并从用户 PATH 去掉它；
@@ -37,8 +37,8 @@ Get started
   cctun -r             Pick one of this project's sessions
   cctun --help         All commands
 
-RoxyBrowser (personal sign-in only)
-  Read roxy/README.en.md before using the helper. Keep the whole roxy/ folder together.
+Illustrated guide
+  See guide/README.en.md.
 
 cctun must be the same version as the server. cctun upgrade upgrades the server, then replaces cctun with the
 server's version.
