@@ -1,0 +1,264 @@
+import { useEffect, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import { LogIn } from 'lucide-react';
+import { useT } from './i18n.ts';
+import type { ConnectionForm } from './LoginPage.tsx';
+import type { Account } from './shared.ts';
+
+export type AccountWorkspace = {
+  id: string;
+  name: string;
+  // One the platform runs, or a server of the user's own, whose credential the platform does not have.
+  kind: 'hosted' | 'own';
+  url: string | null;
+  ready: boolean;
+};
+const reasons = {
+  site: 'connection:account.error.site',
+  unreachable: 'connection:account.error.unreachable',
+  'not-console': 'connection:account.error.notConsole',
+  credentials: 'connection:account.error.credentials',
+  limited: 'connection:account.error.limited',
+  expired: 'connection:account.error.expired',
+  'client-role': 'connection:account.error.role',
+  ipDenied: 'connection:account.error.ip',
+  state: 'connection:account.error.state',
+  server: 'connection:account.error.state',
+  busy: 'connection:account.error.busy',
+  failed: 'connection:account.error.failed',
+} as const;
+
+// Signs in to the website with the user's account, and offers the account's workspaces to connect to.
+export default function AccountSignIn({
+  saved,
+  connecting,
+  notices,
+  attempt,
+  connect,
+  own,
+}: {
+  // Workspaces whose credential this computer keeps: they need no sign-in to the website.
+  saved: Account[];
+  connecting: boolean;
+  // How the connection to a workspace went.
+  notices: ReactNode;
+  attempt: () => void;
+  connect: (values: Partial<ConnectionForm>) => void;
+  own: (url: string) => void;
+}) {
+  const t = useT();
+  const website = window.desktop!.website!;
+  const [site, setSite] = useState('');
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  // Asked for once the website says that the account has two-step verification.
+  const [otp, setOtp] = useState<string | null>(null);
+  const [remember, setRemember] = useState(true);
+  const [workspaces, setWorkspaces] = useState<AccountWorkspace[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void website.last().then((last) => {
+      if (!last) return;
+      setSite((typed) => typed || last.site.replace(/^https:\/\//, ''));
+      setName((typed) => typed || last.account);
+    });
+  }, []);
+  const fail = (code: string) =>
+    setError(t(reasons[code as keyof typeof reasons] ?? reasons.failed));
+  async function run(task: () => Promise<void>) {
+    attempt();
+    setError(null);
+    setBusy(true);
+    try {
+      await task();
+    } catch {
+      fail('failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+  function signIn(event: FormEvent) {
+    event.preventDefault();
+    void run(async () => {
+      const result = await website.signIn({
+        site,
+        account: name,
+        password,
+        ...(otp ? { otp } : {}),
+      });
+      if (result.otpRequired) return setOtp('');
+      // A code is good for one attempt.
+      if (otp !== null) setOtp('');
+      if (result.error) return fail(result.error);
+      setPassword('');
+      setOtp(null);
+      setWorkspaces(result.workspaces ?? []);
+    });
+  }
+  function choose(workspace: AccountWorkspace) {
+    if (workspace.kind === 'own') return own(workspace.url!);
+    void run(async () => {
+      const { error: refused, url, token } = await website.connect(workspace.id);
+      if (refused === 'expired') setWorkspaces(null);
+      if (refused || !url || !token) return fail(refused ?? 'failed');
+      connect({
+        id: undefined,
+        url,
+        token,
+        fingerprint: '',
+        mode: 'remote',
+        remember,
+        autoLogin: false,
+      });
+    });
+  }
+  const idle = !busy && !connecting;
+  const messages = (
+    <>
+      {error ? (
+        <p className="error-text" role="alert">
+          {error}
+        </p>
+      ) : (
+        notices
+      )}
+    </>
+  );
+  if (workspaces)
+    return (
+      <div className="connection-form">
+        <p className="muted">
+          {workspaces.length ? t('connection:account.choose') : t('connection:account.none')}
+        </p>
+        <ul className="workspace-choices">
+          {workspaces.map((workspace) => (
+            <li key={workspace.id}>
+              <button
+                type="button"
+                disabled={!idle || !workspace.ready}
+                onClick={() => choose(workspace)}
+              >
+                <span className="login-account-name">{workspace.name}</span>
+                <span className="login-account-detail">
+                  {!workspace.ready
+                    ? workspace.url
+                      ? t('connection:account.stopped')
+                      : t('connection:account.noAddress')
+                    : workspace.kind === 'own'
+                      ? `${t('connection:account.own')} · ${t('connection:account.ownHint')}`
+                      : `${t('connection:account.hosted')} · ${new URL(workspace.url!).host}`}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <label className="login-remember">
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(event) => setRemember(event.target.checked)}
+          />
+          {t('connection:account.remember')}
+        </label>
+        {messages}
+        {!idle && <p role="status">{t('connection:account.opening')}</p>}
+        <button
+          className="button"
+          type="button"
+          disabled={!idle}
+          onClick={() => setWorkspaces(null)}
+        >
+          {t('connection:account.back')}
+        </button>
+      </div>
+    );
+  return (
+    <form className="connection-form" onSubmit={signIn}>
+      {saved.length > 0 && (
+        <section>
+          <p className="muted">{t('connection:account.recent')}</p>
+          <ul className="workspace-choices">
+            {saved.map((account) => (
+              <li key={account.id}>
+                <button
+                  type="button"
+                  disabled={!idle}
+                  onClick={() => {
+                    setError(null);
+                    attempt();
+                    connect({
+                      id: undefined,
+                      url: account.url,
+                      fingerprint: account.fingerprint,
+                      mode: account.mode,
+                      token: '',
+                      remember: true,
+                      autoLogin: account.autoLogin,
+                    });
+                  }}
+                >
+                  <span className="login-account-name">{account.label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <label>
+        {t('connection:account.site')}
+        <input
+          value={site}
+          onChange={(event) => setSite(event.target.value)}
+          placeholder={t('connection:account.sitePlaceholder')}
+          spellCheck={false}
+          autoCapitalize="none"
+          required
+        />
+      </label>
+      <label>
+        {t('connection:account.name')}
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          autoComplete="username"
+          spellCheck={false}
+          required
+        />
+      </label>
+      <label>
+        {t('connection:account.password')}
+        <input
+          type="password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="current-password"
+          required
+        />
+      </label>
+      {otp !== null && (
+        <label>
+          {t('connection:account.otp')}
+          <input
+            autoFocus
+            value={otp}
+            onChange={(event) => setOtp(event.target.value)}
+            autoComplete="one-time-code"
+            maxLength={64}
+            required
+          />
+          <small className="muted">{t('connection:account.otpHint')}</small>
+        </label>
+      )}
+      {messages}
+      <button className="button primary login-submit" disabled={!idle}>
+        <LogIn />
+        {busy
+          ? t('connection:account.signingIn')
+          : connecting
+            ? t('connection:account.opening')
+            : t('connection:account.signIn')}
+      </button>
+    </form>
+  );
+}

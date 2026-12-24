@@ -16,6 +16,7 @@ import {
   send,
   sessionAction,
   settled,
+  tokenForm,
 } from './helpers.ts';
 
 const shot = (page: Page, name: string) =>
@@ -835,10 +836,6 @@ test('Electron: frameless window, the project branch, files by path and window s
     env,
   });
   try {
-    const launcher = await application.firstWindow();
-    await expect(
-      launcher.getByRole('heading', { name: '连接代理服务', exact: true }),
-    ).toBeVisible();
     const page = await signInWindow(application);
     // This repository stands in for the user's project.
     const repository = resolve('.');

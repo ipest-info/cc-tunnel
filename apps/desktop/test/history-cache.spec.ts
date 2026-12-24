@@ -5,7 +5,13 @@ import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createProxyServer } from '../../server/src/server.ts';
 import type { Session } from '@cc-tunnel/protocol';
-import { connectionArgs, connectionWindow, screenshots, sessionAction } from './helpers.ts';
+import {
+  connectionArgs,
+  connectionWindow,
+  screenshots,
+  sessionAction,
+  tokenForm,
+} from './helpers.ts';
 
 // About 320 KB of reply: a page of history holds one or two such turns.
 const long = 'history '.repeat(40000);
@@ -97,7 +103,7 @@ test('history read before shows from disk, the service sends only what came sinc
   try {
     // The sign-in window, then the connection's window it signs in to, which the frames are watched on.
     application.on('window', watch);
-    let page = await application.firstWindow();
+    let page = await tokenForm(application);
     const device = await page.evaluate(() => window.desktop!.device());
     const session = server.store.create(randomUUID(), '缓存会话', folder, device);
     const other = server.store.create(randomUUID(), '别处删除的会话', folder, device);
@@ -118,7 +124,7 @@ test('history read before shows from disk, the service sends only what came sinc
     sent = [];
     application = await launch();
     application.on('window', watch);
-    page = await signIn(await application.firstWindow(), true);
+    page = await signIn(await tokenForm(application), true);
     await page.locator('.session-select').filter({ hasText: '缓存会话' }).click();
     await expect(page.getByText('缓存问题3', { exact: true })).toBeVisible();
     const [subscribe] = asked('session.subscribe');

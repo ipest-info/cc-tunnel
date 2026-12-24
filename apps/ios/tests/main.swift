@@ -36,4 +36,30 @@ for part in ["Secure", "HttpOnly", "cc_web_", "my-entry/"] {
   precondition(!accepts(header.replacingOccurrences(of: part, with: "")))
 }
 precondition(!accepts(header + "; Domain=.example"))
+for address in ["Team.example", " https://team.example/?tab=wallet", "https://team.example/"] {
+  let site = Console(address: address)
+  precondition(
+    (site?.site.origin ?? "none") == (address.contains("?") ? "none" : "https://team.example"),
+    address)
+}
+precondition(Console(address: "http://team.example") == nil && Console(address: "") == nil)
+precondition(
+  Console.loginBody(account: " a@example.com ", password: "secret", otp: "")
+    == ["email": "a@example.com", "password": "secret"])
+precondition(
+  Console.loginBody(account: "u48213907", password: "secret", otp: " 123456 ")
+    == ["name": "u48213907", "password": "secret", "otp": "123456"])
+func refusal(_ status: Int, _ body: String, _ signedIn: Bool) -> String {
+  Console.failure(status: status, data: Data(body.utf8), signedIn: signedIn).code
+}
+precondition(refusal(401, #"{"error":"credentials"}"#, false) == "credentials")
+precondition(refusal(401, "{}", true) == "expired")
+precondition(refusal(403, #"{"error":"verify"}"#, true) == "expired")
+precondition(refusal(502, "<html>", true) == "failed")
+let listed = try JSONDecoder().decode(
+  [ConsoleWorkspace].self,
+  from: Data(
+    #"[{"id":"alice","name":"A","kind":"hosted","url":"https://team.example:18001","ready":true},{"id":"o1","name":"B","kind":"own","url":null,"ready":false}]"#
+      .utf8))
+precondition(!listed[0].own && listed[1].own && listed[1].hint.contains("填写服务地址"))
 print("iOS workspace URLs, origin isolation, pins and Web session cookie checks passed.")

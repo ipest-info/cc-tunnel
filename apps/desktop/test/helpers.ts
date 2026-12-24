@@ -77,10 +77,19 @@ export function endStrays(profile: string) {
     `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '${pattern}' -and $_.CommandLine -notlike '*--type=*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
   ]);
 }
+// The program's sign-in window, on the form that takes an address and a service token.
+export async function tokenForm(application: ElectronApplication) {
+  const page = await application.firstWindow();
+  const heading = page.getByRole('heading', { name: '连接代理服务', exact: true });
+  const change = page.getByRole('button', { name: '用服务凭据连接', exact: true });
+  await expect(heading.or(change)).toBeVisible();
+  if (await change.isVisible()) await change.click();
+  await expect(heading).toBeVisible();
+  return page;
+}
 // Signs in on the program's sign-in window, as the user does; the connection's window, connected.
 export async function signInWindow(application: ElectronApplication) {
-  const launcher = await application.firstWindow();
-  await expect(launcher.getByRole('heading', { name: '连接代理服务', exact: true })).toBeVisible();
+  const launcher = await tokenForm(application);
   await login(launcher, false);
   const page = await connectionWindow(application);
   await expect(page.locator('.connection-status')).toContainText('已连接');

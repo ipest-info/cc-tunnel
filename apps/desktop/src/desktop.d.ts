@@ -166,6 +166,22 @@ declare global {
         error?: string;
         signIn?: boolean;
       }>;
+      // The website whose account signs in here (see console-account.cjs). Absent in a page a browser runs.
+      website?: {
+        last: () => Promise<{ site: string; account: string } | null>;
+        signIn: (form: {
+          site: string;
+          account: string;
+          password: string;
+          otp?: string;
+        }) => Promise<{
+          error?: string;
+          otpRequired?: boolean;
+          site?: string;
+          workspaces?: import('./AccountSignIn.tsx').AccountWorkspace[];
+        }>;
+        connect: (id: string) => Promise<{ error?: string; url?: string; token?: string }>;
+      };
       // Signs in to the service: its connection's window connects in the background, reported through
       // `onSignIn`, and is shown once connected. `shown`: the service's window was open already and is shown.
       startSignIn: (

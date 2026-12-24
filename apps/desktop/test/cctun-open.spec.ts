@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { PROTOCOL_VERSION } from '@cc-tunnel/protocol';
 import type { Session } from '@cc-tunnel/protocol';
-import { connectionArgs, connectionWindow, screenshots } from './helpers.ts';
+import { connectionArgs, connectionWindow, screenshots, tokenForm } from './helpers.ts';
 
 const folder = resolve(screenshots, 'cctun-open');
 mkdirSync(folder, { recursive: true });
@@ -96,7 +96,7 @@ test('a session opens in cctun signed in as the window is, or the window says ho
     env,
   });
   try {
-    const launcher = await application.firstWindow();
+    const launcher = await tokenForm(application);
     const version = await application.evaluate(({ app }) => app.getVersion());
     await launcher.getByRole('button', { name: '本地模拟', exact: true }).click();
     await launcher.getByLabel('服务地址', { exact: true }).fill(url);

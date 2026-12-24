@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -17,6 +17,7 @@ import {
 import type {
   ServerMessage,
   WebCommand,
+  WebLogin,
   WebLoginState,
   WebProof,
   WebSession,
@@ -69,6 +70,8 @@ export type WebAccessOptions = {
   dataDir: string;
   tls?: { cert: string | Buffer; key: string | Buffer };
   managedWeb?: boolean;
+  // What the console calls a managed workspace; its tickets are for this one alone.
+  workspaceId?: string;
   reverseProxy?: boolean;
   host?: string;
   now?: () => number;
@@ -122,6 +125,8 @@ export class WebAccess {
   private timer?: NodeJS.Timeout;
   private closed = false;
   private index?: Buffer;
+  // Tickets that signed a browser in, until they would have expired.
+  private tickets = new Map<string, number>();
   // The last address that sent X-Real-IP without being trusted to.
   private forwardedBy?: string;
   readonly serverDeviceId: string;
@@ -407,25 +412,55 @@ export class WebAccess {
       totpEnabled: !!this.record().totp_secret,
       selfSigned: this.selfSigned(origin, this.proxied(request)),
       url: this.url(origin),
+      ...this.console(request),
     };
   }
-  // The service token, and the authenticator code once two-step verification is on.
-  private proof(proof: WebProof | undefined, address: string) {
+  // The gateway in front of a managed workspace says where the console is, and drops what a client claims about it.
+  private console(request: IncomingMessage) {
+    const { managedWeb, workspaceId: workspace } = this.options;
+    const url = String(request.headers['x-cctun-console'] ?? '');
+    return managedWeb && workspace && /^https:\/\/[^/?#\s]+$/.test(url) && URL.canParse(url)
+      ? { console: { url, workspace } }
+      : {};
+  }
+  // A ticket of the console, signed with the service token (see deploy/enterprise/web-ticket.mjs).
+  private ticket(text: string) {
+    const [, expires, nonce, signature] =
+      /^(\d{1,16})\.([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(text) ?? [];
+    if (!this.options.managedWeb || !this.options.workspaceId || !signature) return;
+    const left = Number(expires) - this.now();
+    // The clocks of the two servers may differ a little.
+    if (left <= 0 || left > 10 * 60_000 || this.tickets.has(nonce)) return;
+    const wanted = createHmac('sha256', this.tokenHash)
+      .update(`cctun-web-ticket\n${this.options.workspaceId}\n${expires}\n${nonce}`)
+      .digest();
+    if (timingSafeEqual(wanted, Buffer.from(signature, 'hex')))
+      return { nonce, expires: Number(expires) };
+  }
+  // The service token or a ticket, and the authenticator code once two-step verification is on.
+  private proof(proof: WebLogin | undefined, address: string) {
     if (this.throttle.blocked(address, this.now()))
       fail('web_rate_limited', phrase('service:web.rateLimited'));
     const row = this.record();
+    const ticket = proof && 'ticket' in proof ? this.ticket(proof.ticket) : undefined;
     const passwordOK =
       proof &&
+      'password' in proof &&
       timingSafeEqual(Buffer.from(hash(proof.password), 'hex'), Buffer.from(this.tokenHash, 'hex'));
     const step = row.totp_secret
       ? totpStep(row.totp_secret, proof?.code ?? '', this.now(), row.totp_last)
       : undefined;
-    if (!passwordOK || (row.totp_secret && step === undefined)) {
+    if ((!passwordOK && !ticket) || (row.totp_secret && step === undefined)) {
       this.throttle.fail(address, this.now());
       fail('web_unauthorized', phrase('service:web.wrongProof'));
     }
     if (step !== undefined)
       this.options.database.prepare('UPDATE web_settings SET totp_last = ? WHERE id = 1').run(step);
+    if (ticket) {
+      for (const [used, expires] of this.tickets)
+        if (expires <= this.now()) this.tickets.delete(used);
+      this.tickets.set(ticket.nonce, ticket.expires);
+    }
     this.throttle.succeed(address);
   }
   // A browser proves itself again for a security setting; an authenticated desktop already holds the token.

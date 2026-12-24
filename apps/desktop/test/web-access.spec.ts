@@ -883,3 +883,61 @@ test('user input in the browser reports activity at most once a minute; pushed u
   await page.keyboard.press('ArrowUp');
   await expect.poll(() => activity().length).toBe(2);
 });
+
+test('a managed workspace is entered with the account, by a ticket this tab asked for', async ({
+  page,
+}) => {
+  const logins: Record<string, unknown>[] = [];
+  let state = '';
+  await page.route('https://console.example.com/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<h1>console</h1>' }),
+  );
+  await page.route('**/web-fixture/**', async (route) => {
+    const path = new URL(route.request().url()).pathname.slice('/web-fixture/'.length);
+    if (!path.startsWith('api/'))
+      return route.fulfill({ path: resolve('apps/desktop/dist', path || 'index.html') });
+    if (path === 'api/login') {
+      logins.push(route.request().postDataJSON());
+      return route.fulfill({ status: 401, json: { error: '登录票据已失效。' } });
+    }
+    return route.fulfill({
+      json: {
+        authenticated: false,
+        totpEnabled: false,
+        selfSigned: false,
+        console: { url: 'https://console.example.com', workspace: 'alice' },
+      },
+    });
+  });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.goto('/web-fixture/');
+  const origin = new URL(page.url()).origin;
+  await button('改用服务凭据').click();
+  await expect(page.getByLabel('服务凭据')).toBeVisible();
+  await button('改用账号登录').click();
+  await button('使用账号登录').click();
+  await expect(page.getByRole('heading', { name: 'console' })).toBeVisible();
+  const asked = new URLSearchParams(new URL(page.url()).hash.slice(1));
+  expect(asked.get('connect')).toBe('alice');
+  state = asked.get('state') ?? '';
+  expect(state).toMatch(/^[0-9a-f]{32}$/);
+
+  // Somebody else's link: the ticket is not used.
+  await page.goto(`${origin}/web-fixture/#ticket=forged&state=${'0'.repeat(32)}`);
+  await expect(button('使用账号登录')).toBeEnabled();
+  expect(page.url()).not.toContain('ticket');
+  expect(logins).toEqual([]);
+
+  await button('使用账号登录').click();
+  await expect(page.getByRole('heading', { name: 'console' })).toBeVisible();
+  state = new URLSearchParams(new URL(page.url()).hash.slice(1)).get('state') ?? '';
+  await page.goto(`${origin}/web-fixture/#ticket=real&state=${state}`);
+  await expect(page.getByRole('alert')).toHaveText('登录票据已失效。');
+  expect(page.url()).not.toContain('ticket');
+  expect(logins).toEqual([{ ticket: 'real' }]);
+
+  // The console's own button to the web version starts the same way.
+  await page.goto('about:blank');
+  await page.goto(`${origin}/web-fixture/#account`);
+  await expect(page.getByRole('heading', { name: 'console' })).toBeVisible();
+});

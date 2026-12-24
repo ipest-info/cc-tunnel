@@ -477,6 +477,46 @@ button.chip.danger:hover:not(:disabled) {
   width: 14px;
   height: 14px;
 }
+.workspace-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.workspace-choices button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.workspace-choices button:hover:enabled {
+  background: var(--hover);
+}
+.workspace-choices button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.connection-form .login-remember {
+  flex-direction: row;
+  align-items: center;
+  font-weight: 400;
+  color: var(--muted);
+}
+.connection-form .login-remember input {
+  width: auto;
+  margin: 0;
+}
 .login-options {
   display: flex;
   gap: 20px;
@@ -5246,6 +5286,7 @@ button.chip.planning:hover:not(:disabled) {
   font-size: 26px;
 }
 .web-login-body form,
+.web-login-account,
 .web-settings-form fieldset {
   display: grid;
   gap: 18px;

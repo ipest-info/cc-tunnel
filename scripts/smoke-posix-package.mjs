@@ -49,7 +49,7 @@ try {
   const errors = [];
   const page = await application.firstWindow();
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.getByRole('heading', { name: '连接代理服务', exact: true }).waitFor();
+  await page.getByRole('heading', { name: '登录 CCTUN', exact: true }).waitFor();
   assert.equal(await application.evaluate(({ app }) => app.isPackaged), true);
   assert.equal(await page.evaluate(() => window.desktop.platform), process.platform);
   execFileSync(

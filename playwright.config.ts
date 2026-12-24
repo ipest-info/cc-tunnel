@@ -7,6 +7,7 @@ const embedded = /[\\/]browser-[^/\\]+\.spec\.ts$/;
 // These pages provide their own WebSocket responses. New files default to the
 // desktop project until checked for use of the service, clipboard or Electron.
 const mocked = [
+  'account-sign-in',
   'api-key',
   'approval-reason',
   'compaction',

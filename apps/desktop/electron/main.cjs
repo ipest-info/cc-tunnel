@@ -18,6 +18,7 @@ const {
   protocol,
 } = require('electron');
 const path = require('node:path');
+const { consoleAccount } = require('./console-account.cjs');
 const { ownBrowsers, workspaceBrowsers } = require('./workspace-browser.cjs');
 const {
   closeSync,
@@ -1069,6 +1070,28 @@ handle('launcher:load', (event) => {
     ...(asked?.error ? { error: String(asked.error) } : {}),
     ...(signIn && form ? { signIn: true } : {}),
   };
+});
+// The account of the website, for the sign-in window alone. Which site and account were used last is kept.
+const website = consoleAccount({ fetch: (url, options) => net.fetch(url, options) });
+const fromLauncher = (event) => {
+  if (event.sender !== launcherWindow?.webContents) throw new Error('Untrusted renderer');
+};
+handle('website:last', (event) => {
+  fromLauncher(event);
+  return readComputer().website ?? null;
+});
+handle('website:sign-in', async (event, form) => {
+  fromLauncher(event);
+  const result = await website.signIn(form ?? {});
+  if (result.site)
+    writeComputer({
+      website: { site: result.site, account: String(form.account).trim().slice(0, 254) },
+    });
+  return result;
+});
+handle('website:connect', (event, id) => {
+  fromLauncher(event);
+  return website.connect(id);
 });
 // Saved once the connection's window has signed in, which makes the connection more than a try (see `create` in
 // connections.cjs), and as its choices change. Only one connection signs in by itself, so choosing it here takes it

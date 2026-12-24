@@ -533,6 +533,7 @@ export function createProxyServer(options: ServerOptions) {
   const throttle = new Throttle();
   const web = new WebAccess({
     managedWeb: !!workspace && !!options.reverseProxy && !!options.managedWeb,
+    workspaceId: workspace?.id,
     database: store.database,
     token: options.token,
     directory: options.webDirectory ?? fileURLToPath(new URL('../web/', import.meta.url)),

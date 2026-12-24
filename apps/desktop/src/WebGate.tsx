@@ -5,6 +5,28 @@ import { useT } from './i18n.ts';
 import { browserLogin, browserLogout, browserSession } from './browser-api.ts';
 import { App } from './App.tsx';
 
+// The console signs users of managed workspaces in: it sends them back with a ticket, and with the state that says that
+// this tab asked for it.
+const STATE = 'cc-tunnel-console-state';
+const arrival: { fromConsole?: boolean; ticket?: string } = (() => {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const ticket = params.get('ticket');
+  const fromConsole = params.has('account');
+  if (!ticket && !fromConsole) return {};
+  history.replaceState(null, '', location.pathname + location.search);
+  window.opener = null;
+  const asked = sessionStorage.getItem(STATE);
+  sessionStorage.removeItem(STATE);
+  return { fromConsole, ...(ticket && asked && params.get('state') === asked ? { ticket } : {}) };
+})();
+function toConsole({ url, workspace }: NonNullable<WebLoginState['console']>) {
+  const state = [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+  sessionStorage.setItem(STATE, state);
+  location.assign(`${url}/#${new URLSearchParams({ connect: workspace, state })}`);
+}
+
 export function CertificateWarning() {
   const t = useT();
   const ref = useRef<HTMLParagraphElement>(null);
@@ -37,13 +59,25 @@ export default function WebGate() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const generation = useRef(0);
+  // Of an account that signed in at the console, for a workspace that asks for its own code as well.
+  const [ticket, setTicket] = useState<string | undefined>();
+  const [manual, setManual] = useState(false);
   const check = useCallback(async () => {
     const current = ++generation.current;
     setBusy(true);
     setError('');
     try {
       const next = await browserSession();
-      if (current === generation.current) setSession(next);
+      if (current !== generation.current) return;
+      const { ticket, fromConsole } = arrival;
+      arrival.ticket = arrival.fromConsole = undefined;
+      setSession(next);
+      if (next.authenticated) return;
+      if (ticket && next.totpEnabled) setTicket(ticket);
+      else if (ticket) {
+        const entered = await browserLogin({ ticket });
+        if (current === generation.current) setSession(entered);
+      } else if (fromConsole && next.console) toConsole(next.console);
     } catch (error) {
       if (current === generation.current)
         setError(error instanceof Error ? error.message : t('connection:web.stateFailed'));
@@ -61,6 +95,7 @@ export default function WebGate() {
     setSession((value) => (value ? { ...value, authenticated: false, session: undefined } : null));
     setPassword('');
     setCode('');
+    setTicket(undefined);
     setError(t('connection:web.ended'));
     void check();
   }, [check]);
@@ -90,6 +125,34 @@ export default function WebGate() {
               </button>
             )}
           </>
+        ) : session.console && !manual && !ticket ? (
+          <div className="web-login-account">
+            <p className="muted">
+              {t('connection:web.accountHint', { workspace: session.console.workspace })}
+            </p>
+            {error && (
+              <p className="error-text" role="alert">
+                {error}
+              </p>
+            )}
+            <button
+              className="button primary"
+              disabled={busy}
+              onClick={() => toConsole(session.console!)}
+            >
+              {busy ? t('connection:web.signingIn') : t('connection:web.account')}
+            </button>
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => {
+                setError('');
+                setManual(true);
+              }}
+            >
+              {t('connection:web.useToken')}
+            </button>
+          </div>
         ) : (
           <form
             onSubmit={(event) => {
@@ -98,12 +161,16 @@ export default function WebGate() {
               const current = ++generation.current;
               setBusy(true);
               setError('');
-              void browserLogin({ password, ...(session.totpEnabled ? { code } : {}) })
+              void browserLogin({
+                ...(ticket ? { ticket } : { password }),
+                ...(session.totpEnabled ? { code } : {}),
+              })
                 .then(
                   (value) => {
                     if (current !== generation.current) return;
                     setPassword('');
                     setCode('');
+                    setTicket(undefined);
                     setSession(value);
                   },
                   (error: unknown) => {
@@ -116,17 +183,21 @@ export default function WebGate() {
                 });
             }}
           >
-            <label>
-              {t('connection:login.token')}
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                disabled={busy}
-              />
-            </label>
+            {ticket ? (
+              <p className="muted">{t('connection:web.accountCode')}</p>
+            ) : (
+              <label>
+                {t('connection:login.token')}
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                  disabled={busy}
+                />
+              </label>
+            )}
             {session.totpEnabled && (
               <label>
                 {t('connection:web.totp')}
@@ -151,6 +222,20 @@ export default function WebGate() {
             <button className="button primary" disabled={busy}>
               {busy ? t('connection:web.signingIn') : t('connection:web.signIn')}
             </button>
+            {session.console && (
+              <button
+                className="button"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setError('');
+                  setTicket(undefined);
+                  setManual(false);
+                }}
+              >
+                {t('connection:web.useAccount')}
+              </button>
+            )}
           </form>
         )}
       </section>

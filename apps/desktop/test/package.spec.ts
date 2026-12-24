@@ -2,7 +2,7 @@ import { test, expect, _electron } from '@playwright/test';
 import { readFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
-import { connectionArgs, connectionWindow } from './helpers.ts';
+import { connectionArgs, connectionWindow, tokenForm } from './helpers.ts';
 
 test.use({ trace: 'off' });
 
@@ -63,7 +63,7 @@ test('packaged exe runs without development dependencies and reclaims bundled re
   const applicationProcess = application.process();
   const errors: string[] = [];
   try {
-    const launcher = await application.firstWindow();
+    const launcher = await tokenForm(application);
     launcher.on('pageerror', (error) => errors.push(error.message));
     await expect(
       launcher.getByRole('heading', { name: '连接代理服务', exact: true }),

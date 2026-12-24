@@ -41,7 +41,12 @@ export const webProofSchema = z
   })
   .strict();
 export type WebProof = z.infer<typeof webProofSchema>;
-export const webLoginSchema = webProofSchema;
+// The console signs a browser in with a ticket in place of the service token (see deploy/enterprise/web-ticket.mjs).
+export const webLoginSchema = z.union([
+  webProofSchema,
+  webProofSchema.omit({ password: true }).extend({ ticket: z.string().min(1).max(256) }),
+]);
+export type WebLogin = z.infer<typeof webLoginSchema>;
 export const webAuthSchema = z
   .object({ type: z.literal('web.auth'), protocolVersion: z.number().int().positive() })
   .strict();
@@ -91,6 +96,8 @@ export const webLoginStateSchema = z.object({
   totpEnabled: z.boolean(),
   selfSigned: z.boolean(),
   url: z.url().optional(),
+  // Of a managed workspace: the console whose account signs in here, and what it calls this workspace.
+  console: z.object({ url: z.url(), workspace: z.string() }).optional(),
 });
 export type WebLoginState = z.infer<typeof webLoginStateSchema>;
 const request = { requestId: z.uuid() };

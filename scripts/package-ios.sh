@@ -13,7 +13,7 @@ out="$root/artifacts/ios"
 mkdir -p "$out"
 work=$(mktemp -d "$out/build.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-xcrun swiftc apps/ios/CCTUN/Workspace.swift apps/ios/tests/main.swift -o "$work/test-workspace"
+xcrun swiftc apps/ios/CCTUN/{Workspace,Console,CertificateTrustManager}.swift apps/ios/tests/main.swift -o "$work/test-workspace"
 "$work/test-workspace"
 # Use the same verified universal XcodeGen archive locally and on hosted runners.
 tool="$root/.tools/ios/xcodegen.zip"

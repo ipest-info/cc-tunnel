@@ -1,7 +1,17 @@
-import { ChevronDown, Download, Settings, SquareTerminal, Unplug, X } from 'lucide-react';
+import {
+  ChevronDown,
+  Download,
+  KeyRound,
+  Settings,
+  SquareTerminal,
+  Unplug,
+  UserRound,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { FORCED_UPGRADE_SINCE } from '@cc-tunnel/protocol';
 import type { ClientUpgrade } from './client-upgrade.ts';
+import AccountSignIn from './AccountSignIn.tsx';
 import UpgradeProgress from './UpgradeProgress.tsx';
 import { thisDevice } from './device.ts';
 import { say, useT } from './i18n.ts';
@@ -40,6 +50,7 @@ export default function LoginPage({
   newer,
   showNotes,
   submit,
+  connect,
   openSettings,
 }: {
   form: ConnectionForm;
@@ -65,6 +76,8 @@ export default function LoginPage({
   // Shows what a version changed.
   showNotes: (version: string) => void;
   submit: () => void;
+  // Signs in with these values in place of the form's.
+  connect: (values: Partial<ConnectionForm>) => void;
   // This computer's own settings, which need no connection.
   openSettings?: () => void;
 }) {
@@ -72,6 +85,8 @@ export default function LoginPage({
   // The services this computer has signed in to, each a window of its own (see electron/connections.cjs): one
   // fills the form, and its record can be forgotten. A remembered token is not read here: the sign-in takes it.
   const [accounts, setAccounts] = useState<Account[]>([]);
+  // With the account of the website, unless the user has an address and a service token.
+  const [manual, setManual] = useState(!window.desktop?.website);
   const [listOpen, setListOpen] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const picker = useRef<HTMLDivElement>(null);
@@ -186,6 +201,69 @@ export default function LoginPage({
   const shownError =
     listError ??
     (serviceUpgrade && serviceUpgrade.phase !== 'running' ? serviceUpgrade.text : error);
+  const notices = (
+    <>
+      {shownError && (
+        <p className="error-text" role="alert">
+          {shownError}
+        </p>
+      )}
+      <UpgradeProgress upgrade={upgrading} />
+      {upgrade && !upgrading.step && (
+        <button
+          className="button login-submit"
+          type="button"
+          disabled={connecting}
+          onClick={() => upgrading.start()}
+        >
+          <Download />
+          {t('connection:upgrade.client', { version: upgrade })}
+        </button>
+      )}
+      {older && serviceUpgrade?.phase !== 'done' && (
+        <button
+          className="button login-submit"
+          type="button"
+          disabled={connecting || serviceUpgrade?.phase === 'running'}
+          onClick={() => upgradeService(older)}
+        >
+          <Download />
+          {serviceUpgrade?.phase === 'running'
+            ? serviceUpgrade.text
+            : t('connection:upgrade.service')}
+        </button>
+      )}
+      {older && serviceUpgrade?.forcible && (
+        <button
+          className="button login-submit"
+          type="button"
+          disabled={connecting}
+          onClick={() => upgradeService(older, true)}
+        >
+          <Download />
+          {t('connection:upgrade.serviceForce')}
+        </button>
+      )}
+      {newer && (
+        <button className="button login-submit" type="button" onClick={() => showNotes(newer)}>
+          {t('connection:upgrade.notes', { version: newer })}
+        </button>
+      )}
+      {direct && !upgrading.step && (
+        <button
+          className="button login-submit"
+          type="button"
+          disabled={connecting}
+          onClick={() => upgrading.start(direct)}
+        >
+          <Download />
+          {upgrade
+            ? t('connection:upgrade.fromGithubInstead', { version: direct })
+            : t('connection:upgrade.fromGithub', { version: direct })}
+        </button>
+      )}
+    </>
+  );
   return (
     <main className="login-page">
       <div className="window-drag" />
@@ -195,230 +273,218 @@ export default function LoginPage({
           <span>CC Tunnel</span>
         </div>
         <div className="login-title">
-          <h1>{t('connection:login.title')}</h1>
+          <h1>{manual ? t('connection:login.title') : t('connection:account.title')}</h1>
           {form.mode === 'local' && (
             <span className="badge simulation">{t('connection:login.simulation')}</span>
           )}
         </div>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            setServiceUpgrade(null);
-            submit();
-          }}
-          className="connection-form"
-        >
-          {window.desktop?.dev && (
-            <div className="connection-modes" role="group" aria-label={t('connection:login.mode')}>
-              <button
-                type="button"
-                aria-pressed={form.mode === 'local'}
-                onClick={() => change({ mode: 'local' })}
-              >
-                {t('connection:login.local')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={form.mode === 'remote'}
-                onClick={() => change({ mode: 'remote' })}
-              >
-                {t('connection:login.remote')}
-              </button>
-            </div>
-          )}
-          <div
-            className="login-account"
-            ref={picker}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && listOpen) {
-                event.stopPropagation();
-                setListOpen(false);
-              }
+        {!manual && (
+          <AccountSignIn
+            saved={accounts.filter((account) => account.saved && account.url)}
+            connecting={connecting}
+            notices={notices}
+            attempt={() => {
+              setListError(null);
+              setServiceUpgrade(null);
             }}
+            connect={connect}
+            // Its credential is on the user's own server: asked for once, and then kept here.
+            own={(url) => {
+              const known = accounts.find(
+                (account) => account.url && serviceKey(account.url) === serviceKey(url),
+              );
+              if (known) choose(known);
+              else change({ id: undefined, url, token: '', fingerprint: '', remember: true });
+              setManual(true);
+            }}
+          />
+        )}
+        {manual && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              setServiceUpgrade(null);
+              submit();
+            }}
+            className="connection-form"
           >
+            {window.desktop?.dev && (
+              <div
+                className="connection-modes"
+                role="group"
+                aria-label={t('connection:login.mode')}
+              >
+                <button
+                  type="button"
+                  aria-pressed={form.mode === 'local'}
+                  onClick={() => change({ mode: 'local' })}
+                >
+                  {t('connection:login.local')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={form.mode === 'remote'}
+                  onClick={() => change({ mode: 'remote' })}
+                >
+                  {t('connection:login.remote')}
+                </button>
+              </div>
+            )}
+            <div
+              className="login-account"
+              ref={picker}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && listOpen) {
+                  event.stopPropagation();
+                  setListOpen(false);
+                }
+              }}
+            >
+              <label>
+                {t('connection:login.url')}
+                <input
+                  autoFocus
+                  type="url"
+                  value={form.url}
+                  onChange={(event) => change({ url: event.target.value })}
+                  required
+                  spellCheck={false}
+                />
+              </label>
+              {accounts.length > 0 && (
+                <button
+                  type="button"
+                  className="icon-button login-account-toggle"
+                  aria-label={t('connection:login.accounts')}
+                  aria-expanded={listOpen}
+                  onClick={() => {
+                    if (!listOpen) readAccounts();
+                    setListOpen(!listOpen);
+                  }}
+                >
+                  <ChevronDown />
+                </button>
+              )}
+              {listOpen && accounts.length > 0 && (
+                <ul className="login-accounts" aria-label={t('connection:login.accounts')}>
+                  {accounts.map((account) => (
+                    <li key={account.id}>
+                      <button
+                        type="button"
+                        className="login-account-choice"
+                        onClick={() => choose(account)}
+                      >
+                        <span className="login-account-name">
+                          {account.label || t('connection:login.unnamed')}
+                        </span>
+                        {account.name && account.url && (
+                          <span className="login-account-detail">{account.url}</span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={t('connection:login.forgetLabel', {
+                          name: account.label || t('connection:login.unnamed'),
+                        })}
+                        title={t('connection:login.forget')}
+                        onClick={() => forget(account)}
+                      >
+                        <X />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {form.mode === 'remote' && (
+              <label>
+                {t('connection:login.fingerprintOptional')}
+                <input
+                  aria-label={t('connection:login.fingerprint')}
+                  value={form.fingerprint}
+                  onChange={(event) => change({ fingerprint: event.target.value })}
+                  placeholder={t('connection:login.fingerprintPlaceholder')}
+                  spellCheck={false}
+                />
+              </label>
+            )}
             <label>
-              {t('connection:login.url')}
+              {t('connection:login.token')}
               <input
-                autoFocus
-                type="url"
-                value={form.url}
-                onChange={(event) => change({ url: event.target.value })}
+                type="password"
+                value={remembered ? keptToken : form.token}
+                onChange={(event) => {
+                  if (!remembered) return change({ token: event.target.value });
+                  setReplaced(serviceKey(form.url));
+                  change({ token: event.target.value.replaceAll('\u2022', '') });
+                }}
                 required
-                spellCheck={false}
+                autoComplete="off"
               />
             </label>
-            {accounts.length > 0 && (
-              <button
-                type="button"
-                className="icon-button login-account-toggle"
-                aria-label={t('connection:login.accounts')}
-                aria-expanded={listOpen}
-                onClick={() => {
-                  if (!listOpen) readAccounts();
-                  setListOpen(!listOpen);
-                }}
-              >
-                <ChevronDown />
+            {window.desktop && (
+              <div className="login-options">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={form.remember}
+                    onChange={(event) =>
+                      change({
+                        remember: event.target.checked,
+                        autoLogin: event.target.checked && form.autoLogin,
+                      })
+                    }
+                  />
+                  {t('connection:login.remember')}
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={form.autoLogin}
+                    onChange={(event) =>
+                      change({
+                        autoLogin: event.target.checked,
+                        remember: event.target.checked || form.remember,
+                      })
+                    }
+                  />
+                  {t('connection:login.autoLogin')}
+                </label>
+              </div>
+            )}
+            {notices}
+            <button
+              className="button primary login-submit"
+              disabled={connecting || !!upgrading.step}
+            >
+              <Unplug />
+              {connecting ? t('connection:login.connecting') : t('connection:login.connect')}
+            </button>
+            {connecting && cancel && (
+              <button className="button login-submit" type="button" onClick={cancel}>
+                {t('common:cancel')}
               </button>
             )}
-            {listOpen && accounts.length > 0 && (
-              <ul className="login-accounts" aria-label={t('connection:login.accounts')}>
-                {accounts.map((account) => (
-                  <li key={account.id}>
-                    <button
-                      type="button"
-                      className="login-account-choice"
-                      onClick={() => choose(account)}
-                    >
-                      <span className="login-account-name">
-                        {account.label || t('connection:login.unnamed')}
-                      </span>
-                      {account.name && account.url && (
-                        <span className="login-account-detail">{account.url}</span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={t('connection:login.forgetLabel', {
-                        name: account.label || t('connection:login.unnamed'),
-                      })}
-                      title={t('connection:login.forget')}
-                      onClick={() => forget(account)}
-                    >
-                      <X />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {form.mode === 'remote' && (
-            <label>
-              {t('connection:login.fingerprintOptional')}
-              <input
-                aria-label={t('connection:login.fingerprint')}
-                value={form.fingerprint}
-                onChange={(event) => change({ fingerprint: event.target.value })}
-                placeholder={t('connection:login.fingerprintPlaceholder')}
-                spellCheck={false}
-              />
-            </label>
-          )}
-          <label>
-            {t('connection:login.token')}
-            <input
-              type="password"
-              value={remembered ? keptToken : form.token}
-              onChange={(event) => {
-                if (!remembered) return change({ token: event.target.value });
-                setReplaced(serviceKey(form.url));
-                change({ token: event.target.value.replaceAll('\u2022', '') });
-              }}
-              required
-              autoComplete="off"
-            />
-          </label>
-          {window.desktop && (
-            <div className="login-options">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={form.remember}
-                  onChange={(event) =>
-                    change({
-                      remember: event.target.checked,
-                      autoLogin: event.target.checked && form.autoLogin,
-                    })
-                  }
-                />
-                {t('connection:login.remember')}
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={form.autoLogin}
-                  onChange={(event) =>
-                    change({
-                      autoLogin: event.target.checked,
-                      remember: event.target.checked || form.remember,
-                    })
-                  }
-                />
-                {t('connection:login.autoLogin')}
-              </label>
-            </div>
-          )}
-          {shownError && (
-            <p className="error-text" role="alert">
-              {shownError}
-            </p>
-          )}
-          <UpgradeProgress upgrade={upgrading} />
-          {upgrade && !upgrading.step && (
-            <button
-              className="button login-submit"
-              type="button"
-              disabled={connecting}
-              onClick={() => upgrading.start()}
-            >
-              <Download />
-              {t('connection:upgrade.client', { version: upgrade })}
-            </button>
-          )}
-          {older && serviceUpgrade?.phase !== 'done' && (
-            <button
-              className="button login-submit"
-              type="button"
-              disabled={connecting || serviceUpgrade?.phase === 'running'}
-              onClick={() => upgradeService(older)}
-            >
-              <Download />
-              {serviceUpgrade?.phase === 'running'
-                ? serviceUpgrade.text
-                : t('connection:upgrade.service')}
-            </button>
-          )}
-          {older && serviceUpgrade?.forcible && (
-            <button
-              className="button login-submit"
-              type="button"
-              disabled={connecting}
-              onClick={() => upgradeService(older, true)}
-            >
-              <Download />
-              {t('connection:upgrade.serviceForce')}
-            </button>
-          )}
-          {newer && (
-            <button className="button login-submit" type="button" onClick={() => showNotes(newer)}>
-              {t('connection:upgrade.notes', { version: newer })}
-            </button>
-          )}
-          {direct && !upgrading.step && (
-            <button
-              className="button login-submit"
-              type="button"
-              disabled={connecting}
-              onClick={() => upgrading.start(direct)}
-            >
-              <Download />
-              {upgrade
-                ? t('connection:upgrade.fromGithubInstead', { version: direct })
-                : t('connection:upgrade.fromGithub', { version: direct })}
-            </button>
-          )}
-          <button className="button primary login-submit" disabled={connecting || !!upgrading.step}>
-            <Unplug />
-            {connecting ? t('connection:login.connecting') : t('connection:login.connect')}
+          </form>
+        )}
+        {connecting && !manual && cancel && (
+          <button className="button login-submit" type="button" onClick={cancel}>
+            {t('common:cancel')}
           </button>
-          {connecting && cancel && (
-            <button className="button login-submit" type="button" onClick={cancel}>
-              {t('common:cancel')}
+        )}
+        <div className="login-links">
+          {window.desktop?.website && (
+            <button
+              className="project-link"
+              type="button"
+              disabled={connecting}
+              onClick={() => setManual(!manual)}
+            >
+              {manual ? <UserRound /> : <KeyRound />}
+              {manual ? t('connection:account.useAccount') : t('connection:account.useToken')}
             </button>
           )}
-        </form>
-        <div className="login-links">
           {openSettings && (
             <button className="project-link" type="button" onClick={openSettings}>
               <Settings />

@@ -15,6 +15,7 @@ import {
   send,
   sessionAction,
   settled,
+  tokenForm,
 } from './helpers.ts';
 import { execFileSync } from 'node:child_process';
 import {
@@ -202,7 +203,7 @@ test('Electron loads the built UI with sandbox and closes its execution connecti
   });
   let sessionTitle = '';
   try {
-    const launcher = await application.firstWindow();
+    const launcher = await tokenForm(application);
     await expect(
       launcher.getByRole('heading', { name: '连接代理服务', exact: true }),
     ).toBeVisible();
@@ -771,7 +772,7 @@ test('Electron remembers the sign-in, connects on the next launch and stays in t
     });
   let application = await launch();
   try {
-    const launcher = await application.firstWindow();
+    const launcher = await tokenForm(application);
     await launcher.getByLabel('自动登录', { exact: true }).check();
     await expect(launcher.getByLabel('记住凭据', { exact: true })).toBeChecked();
     await login(launcher, false);

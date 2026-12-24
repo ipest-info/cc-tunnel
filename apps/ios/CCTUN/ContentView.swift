@@ -21,6 +21,12 @@ struct ContentView: View {
       case .checking:
         checkingView
 
+      case .signIn:
+        signInView
+
+      case .choose:
+        chooseView
+
       case .setup:
         setupView
 
@@ -31,7 +37,7 @@ struct ContentView: View {
         if let workspace = auth.account?.workspace {
           readyWebContainer(workspace: workspace)
         } else {
-          setupView
+          signInView
         }
       }
     }
@@ -61,7 +67,159 @@ struct ContentView: View {
     }
   }
 
-  // MARK: - 2. First-Time Setup View (Persists Server + PROXY_TOKEN in Keychain)
+  // MARK: - 2. Account Sign-in, then the Workspaces of the Account
+
+  private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 20) {
+        content()
+      }
+      .padding(22)
+      .background(cardDark)
+      .cornerRadius(22)
+      .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.08), lineWidth: 1))
+      .padding(.horizontal, 16)
+      .padding(.vertical, 28)
+    }
+  }
+
+  private func heading(_ title: String, _ note: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(title)
+        .font(.system(size: 24, weight: .bold))
+        .foregroundColor(.white)
+      Text(note)
+        .font(.footnote)
+        .foregroundColor(.white.opacity(0.65))
+    }
+  }
+
+  private func labelled<Field: View>(_ label: String, @ViewBuilder _ field: () -> Field)
+    -> some View
+  {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(label)
+        .font(.footnote.weight(.semibold))
+        .foregroundColor(.white.opacity(0.8))
+      field()
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .foregroundColor(.white)
+        .padding(13)
+        .background(Color.black.opacity(0.28))
+        .cornerRadius(12)
+        .overlay(
+          RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.12), lineWidth: 1))
+    }
+  }
+
+  @ViewBuilder private var failure: some View {
+    if !auth.errorMessage.isEmpty {
+      Text(auth.errorMessage)
+        .font(.footnote)
+        .foregroundColor(Color(red: 1.0, green: 0.45, blue: 0.45))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  private func link(_ title: String, action: @escaping () -> Void) -> some View {
+    Button(title, action: action)
+      .font(.footnote.weight(.semibold))
+      .foregroundColor(accentBlue)
+  }
+
+  private var signInView: some View {
+    card {
+      heading("登录 CCTUN", "用你在网站上的账号登录，然后选择工作空间。")
+      labelled("网站地址") {
+        TextField("例如 cctun.example.com", text: $auth.siteInput)
+          .keyboardType(.URL)
+      }
+      labelled("邮箱或用户 ID") {
+        TextField("name@example.com", text: $auth.accountInput)
+          .keyboardType(.emailAddress)
+          .textContentType(.username)
+      }
+      labelled("登录密码") {
+        SecureField("网站的登录密码", text: $auth.passwordInput)
+          .textContentType(.password)
+      }
+      if auth.otpRequired {
+        labelled("二次验证动态码") {
+          TextField("6 位动态码或恢复码", text: $auth.otpInput)
+            .textContentType(.oneTimeCode)
+        }
+      }
+      failure
+      Button {
+        Task { await auth.submitSignIn() }
+      } label: {
+        HStack(spacing: 8) {
+          if auth.isBusy { ProgressView().tint(.white) }
+          Text(auth.isBusy ? "正在登录…" : "登录")
+            .font(.headline)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+        .background(accentBlue)
+        .foregroundColor(.white)
+        .cornerRadius(14)
+      }
+      HStack {
+        link("用服务凭据连接") { auth.openCredentialEditor() }
+        Spacer()
+        if auth.account != nil {
+          link("返回当前工作空间") { auth.backToUnlock() }
+        }
+      }
+    }
+  }
+
+  private var chooseView: some View {
+    card {
+      heading(
+        "选择工作空间",
+        auth.workspaces.isEmpty ? "这个账号还没有工作空间，请先在网站「选购服务」购买。" : "选好后直接进入，凭据会存入本机钥匙串。")
+      ForEach(auth.workspaces) { workspace in
+        Button {
+          Task { await auth.choose(workspace) }
+        } label: {
+          VStack(alignment: .leading, spacing: 4) {
+            Text(workspace.name)
+              .font(.headline)
+              .foregroundColor(.white)
+            Text(workspace.hint)
+              .font(.caption)
+              .foregroundColor(.white.opacity(0.65))
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(14)
+          .background(Color.white.opacity(0.07))
+          .cornerRadius(12)
+        }
+        .disabled(!workspace.ready)
+        .opacity(workspace.ready ? 1 : 0.5)
+      }
+      if auth.isBusy {
+        HStack(spacing: 8) {
+          ProgressView().tint(.white)
+          Text("正在连接…")
+            .font(.footnote)
+            .foregroundColor(.white.opacity(0.72))
+        }
+      }
+      failure
+      HStack {
+        link("换一个账号") { auth.useAnotherAccount() }
+        Spacer()
+        if auth.account != nil {
+          link("返回当前工作空间") { auth.backToUnlock() }
+        }
+      }
+    }
+  }
+
+  // MARK: - 2b. Manual Setup View (Persists Server + PROXY_TOKEN in Keychain)
 
   private var setupView: some View {
     ScrollView {
@@ -71,18 +229,16 @@ struct ContentView: View {
             Text("CCTUN")
               .font(.system(size: 24, weight: .bold))
               .foregroundColor(.white)
-            Text("从「我的服务 → 客户端参数」复制地址和连接凭据。验证通过后存入本机钥匙串。")
+            Text("填写工作空间的地址和服务凭据。自建工作空间可以在服务器运行 sudo cc-tunnel summary 查看。验证通过后存入本机钥匙串。")
               .font(.footnote)
               .foregroundColor(.white.opacity(0.65))
           }
           Spacer()
-          if auth.account != nil {
-            Button("返回解锁") {
-              auth.invalidateSession(revoke: true)
-            }
-            .font(.footnote.weight(.semibold))
-            .foregroundColor(accentBlue)
+          Button("用账号登录") {
+            auth.switchWorkspace()
           }
+          .font(.footnote.weight(.semibold))
+          .foregroundColor(accentBlue)
         }
         .padding(.bottom, 4)
 
@@ -261,11 +417,11 @@ struct ContentView: View {
           Spacer()
 
           Button {
-            auth.openCredentialEditor()
+            auth.switchWorkspace()
           } label: {
             HStack(spacing: 4) {
-              Image(systemName: "gearshape")
-              Text("设置/换凭据")
+              Image(systemName: "arrow.left.arrow.right")
+              Text("切换工作空间")
             }
             .font(.caption.weight(.medium))
             .foregroundColor(.white.opacity(0.7))
@@ -412,6 +568,12 @@ struct ContentView: View {
         }
 
         Divider()
+
+        Button {
+          auth.switchWorkspace()
+        } label: {
+          Label("切换工作空间", systemImage: "arrow.left.arrow.right")
+        }
 
         Button {
           auth.openCredentialEditor()

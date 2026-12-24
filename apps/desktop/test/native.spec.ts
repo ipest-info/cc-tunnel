@@ -2,7 +2,7 @@ import { test, expect, _electron } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-import { connectionArgs, connectionWindow, endStrays } from './helpers.ts';
+import { connectionArgs, connectionWindow, endStrays, tokenForm } from './helpers.ts';
 
 test.use({ trace: 'off' });
 const project = resolve('.local/gui-subscription/中文 项目');
@@ -105,7 +105,7 @@ test('official subscription: account metrics, Windows execution, running input, 
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
     }, project);
     async function connect() {
-      const launcher = await app.firstWindow();
+      const launcher = await tokenForm(app);
       launcher.on('pageerror', (error) => errors.push(error.message));
       await launcher.getByRole('button', { name: '远程代理', exact: true }).click();
       await launcher.getByLabel('服务地址', { exact: true }).fill(connection.url);

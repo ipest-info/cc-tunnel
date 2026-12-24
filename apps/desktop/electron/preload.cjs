@@ -79,6 +79,11 @@ contextBridge.exposeInMainWorld('desktop', {
   loadLauncher: () => invoke('launcher:load'),
   saveLogin: (login) => invoke('login:save', login),
   signOut: (error) => invoke('login:leave', error),
+  website: {
+    last: () => invoke('website:last'),
+    signIn: (form) => invoke('website:sign-in', form),
+    connect: (id) => invoke('website:connect', id),
+  },
   startSignIn: (login) => invoke('launcher:start', login),
   cancelSignIn: () => invoke('launcher:cancel'),
   widenLauncher: (wide) => invoke('launcher:wide', wide),

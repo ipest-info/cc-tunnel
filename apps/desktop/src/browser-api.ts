@@ -1,5 +1,5 @@
 import { phraseSchema, webLoginStateSchema } from '@cc-tunnel/protocol';
-import type { WebProof } from '@cc-tunnel/protocol';
+import type { WebLogin } from '@cc-tunnel/protocol';
 import { say, t } from './i18n.ts';
 
 // The server redirects an entry without its trailing slash before serving the application.
@@ -47,7 +47,7 @@ async function request(name: string, body?: unknown) {
   }
 }
 export const browserSession = async () => webLoginStateSchema.parse(await request('session'));
-export const browserLogin = async (proof: WebProof) =>
+export const browserLogin = async (proof: WebLogin) =>
   webLoginStateSchema.parse(await request('login', proof));
 export const browserLogout = async () => {
   await request('logout', {});

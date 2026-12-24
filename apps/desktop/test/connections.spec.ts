@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { connection, connectionWindow, endStrays, send, settled } from './helpers.ts';
+import { connection, connectionWindow, endStrays, send, settled, tokenForm } from './helpers.ts';
 
 const section = (page: Page, name: string) =>
   page
@@ -123,7 +123,7 @@ test('Electron: a sign-in window signs in to a service in its own process, one w
   try {
     // The user's start: a sign-in window, on the profile every process of the program shares.
     const first = await desk.start();
-    const launcher = await first.firstWindow();
+    const launcher = await tokenForm(first);
     await expect(heading(launcher)).toBeVisible();
     expect(await first.evaluate(({ app }) => app.getPath('userData'))).toBe(desk.profile);
     await expect(launcher.getByRole('button', { name: '登录过的服务', exact: true })).toHaveCount(
@@ -169,7 +169,7 @@ test('Electron: a sign-in window signs in to a service in its own process, one w
 
     // Another sign-in window offers the service, which is that window's: it is shown, and this one stays.
     const second = await desk.start();
-    const other = await second.firstWindow();
+    const other = await tokenForm(second);
     await expect(heading(other)).toBeVisible();
     await other.getByRole('button', { name: '登录过的服务', exact: true }).click();
     const records = other.getByRole('list', { name: '登录过的服务', exact: true });
@@ -338,7 +338,7 @@ test('Electron: a sign-in window signs in to a service in its own process, one w
 
     // A window open, the program starts to a sign-in window, offering the latest service not open.
     const fourth = await desk.start();
-    const choose = await fourth.firstWindow();
+    const choose = await tokenForm(fourth);
     await expect(heading(choose)).toBeVisible();
     await expect(choose.getByLabel('服务地址')).toHaveValue(serverUrl);
     await choose.getByRole('button', { name: '登录过的服务', exact: true }).click();
@@ -375,7 +375,7 @@ test('Electron: a sign-in window signs in to a service in its own process, one w
 
     // A record forgotten from a sign-in window goes with its connection's directory and storage.
     const fifth = await desk.start();
-    const forget = await fifth.firstWindow();
+    const forget = await tokenForm(fifth);
     await forget.getByRole('button', { name: '登录过的服务', exact: true }).click();
     forget.once('dialog', (dialog) => void dialog.accept());
     await forget

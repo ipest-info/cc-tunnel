@@ -1,0 +1,135 @@
+import Foundation
+
+// The website where the user has an account (deploy/enterprise/admin.mjs). It lists the workspaces of the account and
+// hands out the credential of the chosen one. The password is not kept.
+struct ConsoleWorkspace: Decodable, Equatable, Identifiable {
+  let id: String
+  let name: String
+  let kind: String
+  let url: String?
+  let ready: Bool
+  // A server of the user's own: the platform does not have its credential.
+  var own: Bool { kind == "own" }
+  var hint: String {
+    if !ready { return url == nil ? "请先在网站「我的服务」填写服务地址" : "已停用，请先在网站续费或联系管理员" }
+    return own ? "自建 · 第一次连接要填写一次服务凭据" : "托管 · \(url ?? "")"
+  }
+}
+
+struct ConsoleError: LocalizedError, Equatable {
+  let code: String
+  var errorDescription: String? {
+    switch code {
+    case "site": return "请填写网站地址，例如 cctun.example.com。"
+    case "not-console": return "这个地址不是 CCTUN 网站，请核对后重试。"
+    case "credentials": return "邮箱、密码或动态码不正确，请核对后重试。"
+    case "limited": return "尝试次数过多，请 15 分钟后再试。"
+    case "expired": return "登录已过期，请重新登录。"
+    case "client-role": return "管理员账号没有自己的工作空间，请用普通用户账号登录。"
+    case "ipDenied": return "当前网络不在这个工作空间的 IP 白名单里。"
+    case "state", "server": return "这个工作空间暂时不可用，请在网站「我的服务」查看状态。"
+    case "busy": return "网站正在处理其他操作，请稍后再试。"
+    default: return "没有成功，请稍后再试。"
+    }
+  }
+}
+
+struct ConsoleLogin: Decodable {
+  let token: String?
+  let otpRequired: Bool?
+}
+struct ConsoleConnection: Decodable {
+  let url: String
+  let token: String
+}
+private struct ConsoleEntry: Decodable { let console: Bool }
+private struct ConsoleList: Decodable { let workspaces: [ConsoleWorkspace] }
+private struct ConsoleFailure: Decodable { let error: String? }
+
+struct Console {
+  let site: Workspace
+
+  // "cctun.example.com" and a copied page address both name the site.
+  init?(address: String) {
+    let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+    let full = text.contains("://") ? text : "https://" + text
+    guard let page = Workspace(address: full), let site = Workspace(address: page.origin) else {
+      return nil
+    }
+    self.site = site
+  }
+
+  static func loginBody(account: String, password: String, otp: String) -> [String: String] {
+    let name = account.trimmingCharacters(in: .whitespacesAndNewlines)
+    var body = [name.contains("@") ? "email" : "name": name, "password": password]
+    let code = otp.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !code.isEmpty { body["otp"] = code }
+    return body
+  }
+
+  static func failure(status: Int, data: Data, signedIn: Bool) -> ConsoleError {
+    let code = (try? JSONDecoder().decode(ConsoleFailure.self, from: data))?.error
+    if signedIn && (status == 401 || code == "verify") { return ConsoleError(code: "expired") }
+    return ConsoleError(code: code ?? "failed")
+  }
+
+  private func call<T: Decodable>(
+    _ path: String, token: String? = nil, post: Bool = true, body: [String: String]? = nil
+  ) async throws -> T {
+    let config = URLSessionConfiguration.ephemeral
+    config.httpShouldSetCookies = false
+    config.httpCookieStorage = nil
+    config.timeoutIntervalForResource = 20
+    // Refuses redirects, which could carry the password elsewhere.
+    let session = URLSession(
+      configuration: config, delegate: CertificateTrustManager(site), delegateQueue: nil)
+    defer { session.finishTasksAndInvalidate() }
+    var request = URLRequest(url: site.entry.appendingPathComponent(path))
+    request.httpMethod = post ? "POST" : "GET"
+    request.setValue(site.origin, forHTTPHeaderField: "Origin")
+    if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+    if let body {
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      request.httpBody = try JSONEncoder().encode(body)
+    }
+    let (data, response) = try await session.data(for: request)
+    guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 else {
+      throw Console.failure(
+        status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data, signedIn: token != nil)
+    }
+    return try JSONDecoder().decode(T.self, from: data)
+  }
+
+  // Without a token in the answer, the account also asks for a code.
+  func signIn(account: String, password: String, otp: String) async throws -> ConsoleLogin {
+    // Any other website must not be sent a password.
+    do {
+      let entry: ConsoleEntry = try await call("entry", post: false)
+      guard entry.console else { throw ConsoleError(code: "not-console") }
+    } catch let error as URLError {
+      throw error
+    } catch {
+      throw ConsoleError(code: "not-console")
+    }
+    return try await call(
+      "login", body: Console.loginBody(account: account, password: password, otp: otp))
+  }
+
+  func workspaces(token: String) async throws -> [ConsoleWorkspace] {
+    let list: ConsoleList = try await call("connections", token: token, post: false)
+    return list.workspaces
+  }
+
+  func connect(_ id: String, token: String) async throws -> ConsoleConnection {
+    var tries = 0
+    while true {
+      do {
+        return try await call("connect/\(id)", token: token)
+      } catch let error as ConsoleError where error.code == "busy" && tries < 30 {
+        // The console works on one thing at a time, such as opening another workspace.
+        tries += 1
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+      }
+    }
+  }
+}

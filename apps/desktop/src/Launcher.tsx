@@ -282,6 +282,10 @@ export default function Launcher({ signIns }: { signIns: SignIns }) {
         newer={upgrade ?? ahead}
         showNotes={setNotes}
         submit={() => void start(form)}
+        connect={(values) => {
+          change(values);
+          void start({ ...form, ...values });
+        }}
         openSettings={() => setSettings('general')}
       />
     </>

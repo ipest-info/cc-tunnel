@@ -18,12 +18,20 @@ enum LoginError: LocalizedError {
 
 @MainActor
 final class AuthSessionManager: ObservableObject {
-  enum Stage { case checking, setup, unlock2FA, ready }
+  enum Stage { case checking, signIn, choose, setup, unlock2FA, ready }
   @Published private(set) var stage: Stage = .checking
   @Published var serverInput = ""
   @Published var fingerprintInput = ""
   @Published var tokenInput = ""
   @Published var totpCode = ""
+  // The account on the website. Only the address and the name are kept between launches.
+  @Published var siteInput = UserDefaults.standard.string(forKey: "website") ?? ""
+  @Published var accountInput = UserDefaults.standard.string(forKey: "websiteAccount") ?? ""
+  @Published var passwordInput = ""
+  @Published var otpInput = ""
+  @Published private(set) var otpRequired = false
+  @Published private(set) var workspaces: [ConsoleWorkspace] = []
+  private var console: (site: Console, token: String)?
   @Published var isBusy = false
   @Published var errorMessage = ""
   @Published var reloadToken = UUID()
@@ -101,7 +109,7 @@ final class AuthSessionManager: ObservableObject {
     do {
       account = try KeychainStore.read()
       guard var saved = account else {
-        stage = .setup
+        stage = .signIn
         return
       }
       if saved.session == nil {
@@ -117,7 +125,7 @@ final class AuthSessionManager: ObservableObject {
       account = saved
       invalidateSession()
     } catch {
-      stage = account == nil ? .setup : .unlock2FA
+      stage = account == nil ? .signIn : .unlock2FA
       errorMessage = message(error)
     }
   }
@@ -155,13 +163,109 @@ final class AuthSessionManager: ObservableObject {
     stage = .setup
   }
 
+  // Back to the workspaces of the account, or to signing in when that has ended.
+  func switchWorkspace() {
+    guard !isBusy else { return }
+    if stage == .ready { invalidateSession(revoke: true) }
+    errorMessage = ""
+    passwordInput = ""
+    otpInput = ""
+    otpRequired = false
+    stage = console == nil ? .signIn : .choose
+  }
+
+  func useAnotherAccount() {
+    guard !isBusy else { return }
+    console = nil
+    workspaces = []
+    switchWorkspace()
+  }
+
+  func backToUnlock() {
+    guard !isBusy, account != nil else { return }
+    errorMessage = ""
+    stage = .unlock2FA
+  }
+
+  func submitSignIn() async {
+    guard !isBusy else { return }
+    guard let site = Console(address: siteInput) else {
+      errorMessage = message(ConsoleError(code: "site"))
+      return
+    }
+    guard !accountInput.isEmpty, !passwordInput.isEmpty else {
+      errorMessage = "请填写邮箱和登录密码。"
+      return
+    }
+    isBusy = true
+    errorMessage = ""
+    defer { isBusy = false }
+    do {
+      let answer = try await site.signIn(
+        account: accountInput, password: passwordInput, otp: otpRequired ? otpInput : "")
+      otpInput = ""
+      guard let token = answer.token else {
+        otpRequired = true
+        return
+      }
+      workspaces = try await site.workspaces(token: token)
+      console = (site, token)
+      UserDefaults.standard.set(site.site.origin, forKey: "website")
+      UserDefaults.standard.set(accountInput, forKey: "websiteAccount")
+      passwordInput = ""
+      otpRequired = false
+      stage = .choose
+    } catch {
+      otpInput = ""
+      errorMessage = websiteMessage(error)
+    }
+  }
+
+  func choose(_ workspace: ConsoleWorkspace) async {
+    guard !isBusy, let console else { return }
+    if workspace.own {
+      openCredentialEditor()
+      serverInput = workspace.url ?? ""
+      fingerprintInput = ""
+      if let saved = account, saved.workspace == Workspace(address: serverInput) {
+        stage = .unlock2FA
+      }
+      return
+    }
+    isBusy = true
+    errorMessage = ""
+    let candidate: Account
+    do {
+      let connection = try await console.site.connect(workspace.id, token: console.token)
+      guard let entry = Workspace(address: connection.url) else { throw LoginError.invalidResponse }
+      candidate = Account(workspace: entry, token: connection.token, totp: false)
+    } catch {
+      isBusy = false
+      if (error as? ConsoleError)?.code == "expired" { useAnotherAccount() }
+      errorMessage = websiteMessage(error)
+      return
+    }
+    isBusy = false
+    totpCode = ""
+    await login(candidate)
+  }
+
+  private func websiteMessage(_ error: Error) -> String {
+    if let urlError = error as? URLError, urlError.code != .cancelled {
+      return "连不上这个网站，请检查网站地址和网络。"
+    }
+    return message(error)
+  }
+
   func forget() {
     guard !isBusy else { return }
     do {
       try KeychainStore.write(nil)
       account = nil
       webData = .nonPersistent()
-      openCredentialEditor()
+      console = nil
+      workspaces = []
+      stage = .signIn
       errorMessage = "已清除本机凭据和会话。"
     } catch { errorMessage = message(error) }
   }
@@ -200,6 +304,11 @@ final class AuthSessionManager: ObservableObject {
       var body = ["password": value.token]
       if info.totpEnabled {
         guard code.range(of: "^[0-9]{6}$", options: .regularExpression) != nil else {
+          if stage == .choose {
+            value.totp = true
+            account = value
+            stage = .unlock2FA
+          }
           errorMessage = "此工作空间已开启两步验证，请输入 6 位动态码。"
           return
         }

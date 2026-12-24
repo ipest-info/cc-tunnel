@@ -10,7 +10,7 @@ import type WebSocket from 'ws';
 import { PROTOCOL_VERSION } from '@cc-tunnel/protocol';
 import type { BgServiceSummary } from '@cc-tunnel/protocol';
 import { defaultCertificate } from '../../server/test/fixtures/web-certificates.ts';
-import { connectionArgs, connectionWindow, endStrays, screenshots } from './helpers.ts';
+import { connectionArgs, connectionWindow, endStrays, screenshots, tokenForm } from './helpers.ts';
 
 const bgShotsDir = resolve(screenshots, '后台任务页');
 
@@ -1328,7 +1328,7 @@ test('Electron: a real unexpected exit is notified, and leaving or quitting asks
 
   let runningPid = 0;
   try {
-    const launcher = await application.firstWindow();
+    const launcher = await tokenForm(application);
     await launcher.getByLabel('服务地址').waitFor();
     const remoteMode = launcher.getByRole('button', { name: '远程代理', exact: true });
     if (await remoteMode.isVisible()) await remoteMode.click();
