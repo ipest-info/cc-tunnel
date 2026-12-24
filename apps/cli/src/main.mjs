@@ -6,6 +6,7 @@ import {
   FORCED_UPGRADE_SINCE,
   MAX_FRAME_BYTES,
   MESSAGE_LIMIT,
+  compareVersions,
   PROTOCOL_HISTORY,
   PROTOCOL_VERSION,
   projectOf,
@@ -394,7 +395,7 @@ async function login(config, values, url) {
   else if (kept.store === 'file') say(dim(t('cli:login.savedInFile', { path: config.path })));
 }
 
-const older = (a, b) => a.localeCompare(b, undefined, { numeric: true }) < 0;
+const older = (a, b) => compareVersions(a, b) < 0;
 
 // The protocol a release of this number speaks, as far as the history this cctun was built with knows it.
 const releaseProtocol = (release) =>

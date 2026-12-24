@@ -41,7 +41,7 @@ export async function downloadRelease(
     page = releasePage,
   } = {},
 ) {
-  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version))
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(\.\d+)?$/.test(version))
     throw failure('desktop:download.badVersion');
   if (typeof name !== 'string' || name.length > 255 || !assetName.test(name))
     throw failure('desktop:download.notInManifest');

@@ -43,6 +43,10 @@ git_in() { local dir="$1"; shift; git -c safe.directory="$dir" -C "$dir" "$@"; }
 # The program version in an apps/desktop/package.json given on standard input.
 version_in() { sed -n 's/^ *"version": "\([0-9.]*\)",\{0,1\}$/\1/p' | head -n 1; }
 version_of() { [[ ! -f "$1/apps/desktop/package.json" ]] || version_in < "$1/apps/desktop/package.json"; }
+# How a version sorts: these two early releases of ours came before 0.3.33.1 (see packages/protocol/src/index.ts).
+rank() { case "$1" in 0.3.34) echo 0.3.31.1 ;; 0.3.35) echo 0.3.31.2 ;; *) echo "$1" ;; esac; }
+# Whether the first version is the second one or a newer one.
+reaches() { [[ "$(printf '%s\n' "$(rank "$1")" "$(rank "$2")" | sort -V | tail -n 1)" = "$(rank "$1")" ]]; }
 # Data written by a newer program may not be readable by an older one, as migrations only go forward: the sources
 # are not installed over a deployment that has run a newer version, here or from the client.
 check_version() {
@@ -51,7 +55,7 @@ check_version() {
   data="$(sed -n "s/^DATA_DIR='\(.*\)'$/\1/p" "$CONFIG")"
   ran="$(head -n 1 "$data/program/current" 2>/dev/null || true)"
   for version in "$@" "$ran"; do
-    [[ -z "$version" || -z "$upcoming" || "$(printf '%s\n' "$version" "$upcoming" | sort -V | tail -n 1)" = "$upcoming" ]] \
+    [[ -z "$version" || -z "$upcoming" ]] || reaches "$upcoming" "$version" \
       || fail "这套部署运行过 $version 版，比要安装的 $upcoming 新；数据只能向前迁移，不换回旧版本。请等源码合并了 $version 之后再安装。" \
         "This deployment has run version $version, newer than the $upcoming to install; data migrates forward only, so it does not go back. Install once the sources have merged $version."
   done

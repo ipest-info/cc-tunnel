@@ -243,6 +243,10 @@ build_image() {
     -f "$ROOT/deploy/docker/compose.yaml" build --pull
   save_image cc-tunnel:local
 }
+# How a version sorts: these two early releases of ours came before 0.3.33.1 (see packages/protocol/src/index.ts).
+rank() { case "$1" in 0.3.34) echo 0.3.31.1 ;; 0.3.35) echo 0.3.31.2 ;; *) echo "$1" ;; esac; }
+# Whether the first version is the second one or a newer one.
+reaches() { [[ "$(printf '%s\n' "$(rank "$1")" "$(rank "$2")" | sort -V | tail -n 1)" = "$(rank "$1")" ]]; }
 version_of() { sed -n 's/^ *"version": "\([0-9.]*\)",\{0,1\}$/\1/p' "$ROOT/apps/desktop/package.json" 2>/dev/null | head -n 1; }
 save_image() {
   save_var PROXY_IMAGE "$1"
@@ -252,7 +256,7 @@ save_image() {
 pull_image() {
   local version image
   version="$(version_of)"
-  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
     || fail "$ROOT/apps/desktop/package.json 里没有程序版本。" "No program version in $ROOT/apps/desktop/package.json."
   image="${CC_TUNNEL_IMAGE:-ghcr.io/ipest-info/cc-tunnel}:$version"
   say "拉取镜像 $image …" "Pulling image ${image}…"
@@ -280,8 +284,8 @@ fetch_release() {
   local releases=https://github.com/ipest-info/cc-tunnel/releases name version current
   local listed="$releases/latest/download"
   if [[ -n "${CC_TUNNEL_VERSION:-}" ]]; then
-    [[ "$CC_TUNNEL_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-      || fail "CC_TUNNEL_VERSION 应写成 X.Y.Z。" "CC_TUNNEL_VERSION must be X.Y.Z."
+    [[ "$CC_TUNNEL_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
+      || fail "CC_TUNNEL_VERSION 应写成 X.Y.Z.N。" "CC_TUNNEL_VERSION must be X.Y.Z.N."
     listed="$releases/download/v$CC_TUNNEL_VERSION"
   fi
   FETCHED="$(mktemp -d)"
@@ -293,14 +297,14 @@ fetch_release() {
       "Cannot read the releases (check that this machine can reach github.com); going on with the current $(version_of)."
     return
   fi
-  name="$(awk '$2 ~ /^cc-tunnel-server-[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz$/ { print $2 }' "$FETCHED/SHA256SUMS" | head -n 1)"
+  name="$(awk '$2 ~ /^cc-tunnel-server-[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?\.tar\.gz$/ { print $2 }' "$FETCHED/SHA256SUMS" | head -n 1)"
   [[ -n "$name" ]] || fail "发布页的校验清单里没有服务端程序包。" "The release has no server archive."
   version="${name#cc-tunnel-server-}"; version="${version%.tar.gz}"
   # Nothing newer, or the version asked for is here already. This is also how a manage.sh from before the images hands
   # over: it unpacks the archive it was given and runs this one without saying so.
   current="$(version_of)"
-  if [[ "$version" = "$current" || ( -z "${CC_TUNNEL_VERSION:-}" && -n "$current" \
-    && "$(printf '%s\n' "$version" "$current" | sort -V | tail -n 1)" = "$current" ) ]]; then
+  if [[ "$version" = "$current" ]] \
+    || { [[ -z "${CC_TUNNEL_VERSION:-}" && -n "$current" ]] && reaches "$current" "$version"; }; then
     say "已是最新版本 ${current}。" "Already the newest version, ${current}."
     return
   fi
@@ -667,8 +671,8 @@ case "$command" in
     summary ;;
   summary) summary ;;
   client)
-    [[ $# = 1 && -f "$1" && "$(basename -- "$1")" =~ ^CC-Tunnel-Setup-[0-9]+\.[0-9]+\.[0-9]+-x64\.exe$ ]] \
-      || fail "请指定构建出的原名安装包：CC-Tunnel-Setup-X.Y.Z-x64.exe" "Specify the installer as built: CC-Tunnel-Setup-X.Y.Z-x64.exe"
+    [[ $# = 1 && -f "$1" && "$(basename -- "$1")" =~ ^CC-Tunnel-Setup-[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?-x64\.exe$ ]] \
+      || fail "请指定构建出的原名安装包：CC-Tunnel-Setup-X.Y.Z.N-x64.exe" "Specify the installer as built: CC-Tunnel-Setup-X.Y.Z.N-x64.exe"
     mkdir -p "$DATA_DIR/state/client"
     install -m 644 "$1" "$DATA_DIR/state/client/"
     [[ "$(id -u)" != 0 ]] || chown -R 1000:1000 "$DATA_DIR/state/client"
@@ -828,8 +832,8 @@ case "$command" in
     # Data written by a newer version may not be readable by this one; migrations only go forward.
     note="$(tar -xzOf "$archive" "$NOTE" 2>/dev/null || true)"
     from="$(sed -n 's/^version=//p' <<< "$note")" current="$(version_of)"
-    if [[ -n "$from" && -n "$current" && "$from" != "$current" \
-      && "$(printf '%s\n' "$from" "$current" | sort -V | tail -n 1)" = "$from" ]]; then
+    if [[ -n "$from" && -n "$current" && "$from" != "$current" ]] \
+      && reaches "$from" "$current"; then
       fail "这份备份来自 $from 版，比这里的 $current 新。先执行 sudo $(self) upgrade 升级，再还原。" \
         "This backup is from version $from, newer than $current here. Run sudo $(self) upgrade first, then restore."
     fi

@@ -81,6 +81,8 @@ test('version comparison is numeric', () => {
   assert.equal(isNewer('0.10.0', '0.9.9'), true);
   assert.equal(isNewer('1.0.0', '1.0.0'), false);
   assert.equal(isNewer('0.2.1', '0.2.10'), false);
+  assert.equal(isNewer('0.3.33.2', '0.3.33.1'), true);
+  assert.equal(isNewer('0.3.35', '0.3.33.1'), false);
 });
 
 test('a newer release is installable only where the runtime is recent enough', async (t) => {

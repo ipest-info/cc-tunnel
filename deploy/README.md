@@ -50,7 +50,7 @@ sudo bash deploy/install-source.sh
 # 获取所跟随分支的最新提交，在本机重新构建镜像并替换容器；数据、账号和配置不动
 sudo bash deploy/manage.sh upgrade
 # 把 Windows 安装包交给服务端；已连接的旧客户端下次连接时在左下角连接菜单看到“升级到 x.y.z”
-sudo bash deploy/manage.sh client /path/CC-Tunnel-Setup-X.Y.Z-x64.exe
+sudo bash deploy/manage.sh client /path/CC-Tunnel-Setup-X.Y.Z.N-x64.exe
 # 更换服务凭据（留空则随机生成）并重启；已保存旧凭据的客户端需重新填写
 sudo bash deploy/manage.sh token
 # 随时重看汇总

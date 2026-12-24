@@ -30,7 +30,7 @@ async function open(page: Page) {
       desktop: {
         platform: 'win32',
         boot: { launcher: true },
-        version: async () => '0.3.36',
+        version: async () => '0.3.33.1',
         device: async () => ({ id: 'device', name: '这台电脑' }),
         onSharedChanged: () => () => {},
         saveShared: async () => {},

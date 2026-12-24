@@ -54,6 +54,9 @@ const results = await electronBuild({
     appId: 'io.github.cctunnel.desktop',
     productName,
     electronVersion: electron.version,
+    // The file version Windows shows takes its fourth number from here.
+    buildVersion: version,
+    buildNumber: version.split('.')[3] ?? '0',
     electronDist: join(root, 'node_modules/electron/dist'),
     directories: { app, output },
     npmRebuild: false,

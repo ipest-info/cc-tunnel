@@ -5,11 +5,10 @@ import { open, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { phrase, type Words } from '@cc-tunnel/i18n';
-import type { ServiceUpdate } from '@cc-tunnel/protocol';
+import { compareVersions, RELEASE_VERSION, type ServiceUpdate } from '@cc-tunnel/protocol';
 import { DomainError, wordsOf } from './errors.ts';
 
 const run = promisify(execFile);
-const versionPattern = /^\d+\.\d+\.\d+$/;
 // Why a check or an upgrade failed, in words for the user.
 const failure = (words: Words) => new DomainError('update_failed', words);
 type Manifest = {
@@ -58,9 +57,7 @@ export function serviceVersion(): string {
     .version;
 }
 export function isNewer(candidate: string, current: string) {
-  const [a, b] = [candidate, current].map((version) => version.split('.').map(Number));
-  for (let index = 0; index < 3; index++) if (a[index] !== b[index]) return a[index] > b[index];
-  return false;
+  return compareVersions(candidate, current) > 0;
 }
 
 // Follows the project's GitHub releases. A newer release is announced to clients; when the runtime around this
@@ -179,7 +176,7 @@ export class ServiceUpdates {
     if (!url) throw failure(phrase('service:update.noManifest'));
     const manifest = (await (await this.get(url, 'application/octet-stream')).json()) as Manifest;
     if (
-      !versionPattern.test(manifest.version) ||
+      !RELEASE_VERSION.test(manifest.version) ||
       !Array.isArray(manifest.files) ||
       manifest.files.some(
         (file) => !/^[\w.-]+$/.test(file.name) || !/^[0-9a-f]{64}$/.test(file.sha256),

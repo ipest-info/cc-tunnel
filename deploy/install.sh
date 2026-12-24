@@ -76,15 +76,15 @@ main() {
     temp="$(mktemp -d)"
     TEMP="$temp"
     if [[ -n "${CC_TUNNEL_VERSION:-}" ]]; then
-      [[ "$CC_TUNNEL_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-        || fail "CC_TUNNEL_VERSION 应写成 X.Y.Z。" "CC_TUNNEL_VERSION must be X.Y.Z."
+      [[ "$CC_TUNNEL_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
+        || fail "CC_TUNNEL_VERSION 应写成 X.Y.Z.N。" "CC_TUNNEL_VERSION must be X.Y.Z.N."
       releases="https://github.com/$REPO/releases/download/v$CC_TUNNEL_VERSION"
     fi
     say "查询版本（github.com/${REPO}）…" "Looking up the version (github.com/${REPO})…"
     curl -fsSL --connect-timeout 20 --max-time 60 -o "$temp/SHA256SUMS" "$releases/SHA256SUMS" \
       || fail "无法读取发布页。请检查这台机器能否访问 github.com，以及版本号是否存在。" \
         "Cannot read the releases. Check that this machine can reach github.com, and that the version exists."
-    name="$(awk '$2 ~ /^cc-tunnel-server-[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz$/ { print $2 }' "$temp/SHA256SUMS" | head -n 1)"
+    name="$(awk '$2 ~ /^cc-tunnel-server-[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?\.tar\.gz$/ { print $2 }' "$temp/SHA256SUMS" | head -n 1)"
     [[ -n "$name" ]] || fail "发布页的校验清单里没有服务端程序包。" "The release’s SHA256SUMS lists no server archive."
     latest="${name#cc-tunnel-server-}"; latest="${latest%.tar.gz}"
 

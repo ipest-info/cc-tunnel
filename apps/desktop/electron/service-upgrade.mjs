@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
-import { PROTOCOL_HISTORY, PROTOCOL_VERSION } from '@cc-tunnel/protocol';
+import { compareVersions, PROTOCOL_HISTORY, PROTOCOL_VERSION } from '@cc-tunnel/protocol';
 import { certificateMatches, serviceConnection } from './proxy-bridge.mjs';
 import { failure, phrase } from './failure.cjs';
 import { say } from './words.mjs';
@@ -77,7 +77,7 @@ export function upgradeService(
   options = {},
 ) {
   const protocolVersion = Object.entries(PROTOCOL_HISTORY).findLast(
-    ([release]) => release.localeCompare(service, undefined, { numeric: true }) <= 0,
+    ([release]) => compareVersions(release, service) <= 0,
   )?.[1];
   if (!protocolVersion) return Promise.reject(failure('desktop:service.tooOld', { service }));
   const address = new URL(url);
