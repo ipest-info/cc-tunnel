@@ -1,6 +1,6 @@
 import Foundation
 
-// The website where the user has an account (deploy/enterprise/admin.mjs). It lists the workspaces of the account and
+// The website where the user has an account. It lists the workspaces of the account and
 // hands out the credential of the chosen one. The password is not kept.
 struct ConsoleWorkspace: Decodable, Equatable, Identifiable {
   let id: String

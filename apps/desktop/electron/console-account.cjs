@@ -1,4 +1,4 @@
-// Signs in to the website (the console, see deploy/enterprise/admin.mjs) with the user's account, for the sign-in window
+// Signs in to the website (the CCTUN website) with the user's account, for the sign-in window
 // to offer the account's workspaces. The session stays in this process; the password is not kept.
 const TIMEOUT = 20_000;
 const WAIT = 60_000;

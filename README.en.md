@@ -4,7 +4,7 @@
 
 # CC Tunnel
 
-**Run Claude Code on your own server. Continue a session across devices or give each user a separate workspace on one host.**
+**Run Claude Code on your own server. Switch computers or open a browser or your phone, and carry on in the same session.**
 
 [![Latest release](https://img.shields.io/github/v/release/ipest-info/cc-tunnel?label=release&color=2ea44f)](https://github.com/ipest-info/cc-tunnel/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ipest-info/cc-tunnel/total?label=downloads)](https://github.com/ipest-info/cc-tunnel/releases)
@@ -15,7 +15,7 @@
 [简体中文](README.md) · **English**
 
 [📥 Download](https://github.com/ipest-info/cc-tunnel/releases/latest) ·
-[Team demo](#try-team) · [Team setup](#install-team) · [Provider](#provider) · [Personal setup](#quick-start) ·
+[Quick start](#quick-start) · [Hosted workspace](#user) ·
 [🖼️ Screenshots](#screenshots) ·
 [🔒 Security](#security) ·
 [📖 Documentation](#documentation) ·
@@ -29,169 +29,25 @@ Claude Code runs on a Linux server. Your computers open encrypted outbound conne
 
 | Your role | Where to start |
 | --- | --- |
-| Team administrator | [Understand the layout](#enterprise) → [Try the demo](#try-team) → [Install the console](#install-team) → [Provision users](#provision-team) |
-| User | [Connect a workspace, configure the proxy and sign in](#user) |
-| Service provider | [Deploy separate customer nodes and track seats and reporting](#provider) |
-| Individual user | [Use one instance across your devices](#personal) → [Install the personal version](#quick-start) |
+| You run the service yourself | [Use one instance across your devices](#personal) → [Install the personal version](#quick-start) |
+| Somebody set up a workspace for you | [Connect with your account and sign in](#user) |
 
 > [!WARNING]
 > **This project is mostly written by AI**, maintained by one person, and has not had a professional security audit. It lets a server run commands on your computers: read [Security](#security) and [Your account](docs/account.en.md) first and judge the risk for yourself.
 >
-> This project is not affiliated with Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic. The team and provider consoles use Chinese labels. Most detailed guides are in Chinese.
-
-<a id="enterprise"></a>
-
-## CCTUN workspace platform · multi-host deployment
-
-Administrators deploy workspaces on the console host or on Linux servers managed over SSH. Each workspace isolates its network, files, device authorizations and service token. An authenticated outbound proxy is mandatory and can be shared. Users may register with an email address or activate an invited account and see only the workspaces assigned to them.
-
-| User | Desktop connection | Gateway forwards to | Workspace network | Model access |
-| --- | --- | --- | --- | --- |
-| Alice | `wss://alice.ai.example.com/ws` | `127.0.0.1:18001` | `office`, an approved HTTPS proxy | `terminal`, Alice signs in through the official CLI |
-| Bob | `wss://bob.ai.example.com/ws` | `127.0.0.1:18002` | `west`, an HTTP proxy | `api-key`, the administrator provisions a key for Bob |
-
-Each computer connects out to its assigned hostname. The gateway terminates TLS and forwards WebSocket traffic to the workspace running Claude Code. Projects can stay on the user’s computer. File excerpts and command output read by the model pass through the server. The administrator manages containers and configuration through a separate HTTPS console. The table uses the hostnames, ports and networks from the [sample manifest](deploy/enterprise/workspaces.example.json).
-
-> [!IMPORTANT]
-> **Use a shared host for a trusted internal team.** Containers share the host kernel, and host administrators can access the instances. Give each external customer a separate VM or a host they control. You can monitor those hosts through the [provider console](#provider).
-
-### External customer flow
-
-The console is being productized as a stable customer-facing workspace platform rather than an internal user-management screen. The UI calls people **users**; the PostgreSQL schema retains the historical `employee` role for backward compatibility.
-
-- **Email registration:** users register with an email address, and the account is created only after they enter the code from the message. User IDs are random and reveal nothing about the address. Registration stays closed until Cloudflare Email Sending is configured, which the installer asks for. The personal center covers the display name, password, email address and two-step verification; a forgotten password is reset by mail.
-- **Bring your own infrastructure:** the user selects **Self-hosted workspace**, supplies a server and an authenticated proxy address/account, then copies a one-time installation command. The generated script asks for the domain, certificate mode, proxy password and port locally, installs the release, writes authenticated `HTTP_PROXY`/`HTTPS_PROXY` values only to the server's private Docker environment, and restarts the service. The proxy password is not sent to the platform.
-- **Buy managed capacity:** the user may request a managed workspace or a managed proxy IP. The request appears in **Orders** for an administrator, who marks it reviewing, fulfilled or cancelled after the real resource has been delivered. Payment, automatic provisioning and IP procurement are separate integrations.
-- **Claude account choice:** a user may authorize their own Claude account or submit a platform-account request. The request remains manual until delivery, pricing, ownership and compliance are defined; the platform never accepts Claude passwords, cookies or verification codes.
-- **Conditional TOTP:** login first checks the email/login name and password. Only accounts with TOTP enabled receive a second screen with a six-digit code. A one-time recovery-code switch remains available for account recovery.
-
-This is the product foundation, not a payment or cloud-resource marketplace. Do not represent a pending order as an active workspace, and do not enable platform Claude-account delivery until the operational and compliance controls are in place.
-
-<a id="try-team"></a>
-
-### Try the demo with sample data
-
-The `codex/roxy-claude-guide` branch includes the team console and the user sign-in wizard. For a new checkout, run the commands below. If you already have the branch, run the last line from the repository root. The demo requires Bash, Node.js 24 and npm. The first run may download dependencies.
-
-```sh
-git clone --branch codex/roxy-claude-guide https://github.com/ipest-info/cc-tunnel.git cc-tunnel
-cd cc-tunnel
-bash deploy/enterprise/install-admin.sh --demo
-```
-
-Existing checkouts do not need to be cloned again. Check `git remote -v`. If `origin` still points to this project’s old repository, use `git remote set-url origin https://github.com/ipest-info/cc-tunnel.git` for HTTPS. For SSH, keep your host alias and change only the repository path to `ipest-info/cc-tunnel.git`. Leave forks unchanged.
-
-Open the private URL printed in the terminal. Create a workspace under 工作空间管理, then invite a user under 用户管理. Open the invite in a second browser to try the user view. SSH, deployments and proxy checks are simulated in this demo.
-
-![Workspace management and client access](docs/images/enterprise-admin.png)
-
-**Try the user wizard** in a separate terminal. Run `npm run dev` at the repository root and append `/workspace-demo.html` to the printed GUI address. Switch between Alice and Bob and simulate proxy authentication, certificate errors and timeouts. This wizard and the admin demo use separate sample data. Changes do not sync between them. Keep real credentials out of both demos.
-
-<a id="install-team"></a>
-
-### Install the admin console on Linux
-
-Use a Linux host with systemd, local Docker Engine, Compose v2 supporting `up --wait`, Bash, curl and flock. Point the console domain to the host. Review the [installer](deploy/enterprise/install-admin.sh) before granting root and Docker access. Run these commands from the enterprise branch root with internet access.
-
-```sh
-sudo bash deploy/enterprise/install-admin.sh
-sudo systemctl status cctun-admin --no-pager
-sudo cat /run/cctun-admin/admin-url
-```
-
-1. **Domain** Enter your domain, such as `ai.example.com`. The console binds to `0.0.0.0:443`. Remote users open `https://ai.example.com/`. Alice’s workspace uses `alice.ai.example.com`.
-2. **HTTPS** The default ACME option obtains and renews the console certificate. HTTP-01 requires a free TCP port 80 reachable from the internet. Alternatively, upload the PEM certificate chain and unencrypted key to the server and enter their absolute paths.
-3. **PostgreSQL** Docker starts PostgreSQL 16 on `127.0.0.1:15432` by default. For an external database enter the host, port, database, username, TLS preference and password. Password input is hidden. PostgreSQL stores console accounts, invitations, budgets and audit history.
-4. **First login** Open the full private HTTPS link printed by the last command and create the first administrator within 15 minutes. The link works once. If it expires before setup, run `sudo systemctl restart cctun-admin` and read the URL again. Subsequent logins use the console domain directly without an SSH tunnel.
-
-**Upgrade the console** by running `sudo ./install-admin.sh` again from the repository root. The installer detects the existing installation, fetches the Git upstream, reuses settings, backs up and migrates the console database, switches releases and checks HTTPS. The console stops briefly. Running workspaces stay online by default. Use `--local` to build the current sources or add `--with-workspaces` during a maintenance window to update running workspaces one at a time. See [upgrades, backups and rollback](deploy/enterprise/README.md#一键升级企业后台) (in Chinese).
-
-**New workspaces reuse the console hostname and certificate by default.** Allow the assigned HTTPS port on the console host. For example, use `https://ai.example.com:28001/` for the browser and `wss://ai.example.com:28001/ws` for desktop and CLI. Existing workspaces keep their addresses until you change the access mode and apply the configuration.
-
-**The table above shows the independent subdomain option.** For this mode, follow the [Nginx example](deploy/nginx.conf.example) to route each hostname to its loopback port in the table above, preserving the WebSocket upgrade. Define `map` once. Give each user a separate `server` block and replace the sample hostname, certificate paths and every occurrence of port `8787` in that block. Use a [desktop build](#building-from-source) from the same revision as the service with the workspace setup wizard. The personal installer below follows `main` and does not install the team console.
-
-<a id="provision-team"></a>
-
-### Provision a user
-
-1. **Select a host.** Use the local server or open 服务器管理, add the deployment public key to the remote account’s `authorized_keys`, verify its Ed25519 host key, test SSH and sync the image. Use Linux hosts of the same architecture with Docker, Compose v2 and root or non-interactive sudo.
-2. **Create the workspace.** Under 工作空间 → 新增工作空间, set the ID, server, port, task concurrency and an HTTP or HTTPS proxy with an explicit port. Both the proxy username and password are required. You can paste a proxy URL containing both. Prefer HTTPS to protect Basic credentials in transit. The browser started from the desktop app uses the same proxy. No separate entry is required. The server cannot be changed in place.
-3. **Prepare access and start the instance.** Alice uses `terminal` and signs in later. For Bob’s `api-key` workspace, use a secret manager to write his single-line key to `/srv/cctun-workspaces/keys/bob` with mode `0600` before first provisioning. Under 工作空间管理, click Provision / Retry (开通 / 重试) and wait for Healthy (服务健康).
-4. **Assign access.** In 用户管理, send a one-time invitation valid for 24 hours. Each user may have zero or more workspaces. Each workspace has a single user owner. Removing a grant stops the affected workspace and rotates its service token.
-5. **Connect.** Users can retrieve their WSS URL and token under 我的工作空间 → 客户端参数 or open the CCTUN web login. Configure DNS, TLS and reverse proxy routing on each node only for independent subdomains. For legacy workspaces, sync the updated image to remote nodes, stop the instance, enter the proxy credentials, apply the configuration, resume and test connectivity.
-
-**Workspace IP allowlist.** Under 我的工作空间 → IP 白名单, only the assigned user can view, edit or disable a workspace’s list of IP addresses and CIDR ranges. Changes require the console password and a fresh authenticator code if enabled. The gateway disconnects excluded web, mobile, desktop and CLI clients and the console blocks credential retrieval from those addresses. Console sign-in stays available to update the list after changing networks. Legacy subdomains must [migrate to the built-in HTTPS gateway](deploy/enterprise/README.md#工作空间-ip-白名单) first.
-
-**Console security.** Administrators, auditors and users can open 账号安全 to verify their password, enroll an authenticator and save a single-use recovery code. This is separate from workspace and Claude sign-in.
-
-**Host alerts.** Workspaces no longer have CPU or memory caps. The console samples local and SSH hosts every minute. Memory at 90%, three consecutive CPU readings at or above 90%, or three failed samples open an incident. Administrators can set up optional DingTalk notifications in 服务器告警. Recreate existing containers to remove old caps; see the [operations guide](deploy/enterprise/README.md#服务器告警) (in Chinese).
-
-**Shared proxies.** Enter the same endpoint manually or select 复用已有工作空间代理 to copy another workspace’s saved proxy and credentials. The editor previews the new count. The list counts bindings by scheme, hostname and port, including disabled and unprovisioned workspaces. A copy is independent: editing or deleting the source does not change other workspaces. Update each copy after a provider password rotation.
-
-**Removal.** Stop a provisioned workspace first. Select 删除 and type its ID. The console removes containers, grants and the budget, retaining audit history. The deployment host keeps the workspace directory and preloaded key under `.deleted-<id>-<random>` in the private workspace root. Protect and expire these archives separately.
-
-**Downloads and help.** 客户端下载 links to this repository’s desktop and CLI builds, checksums and the [illustrated guides](deploy/enterprise/client-guides/guide/README.en.md). Terminal users can also download the ZIP from Client parameters. The desktop app opens a separate window of the user’s own Chrome or Edge through the active workspace proxy. The credentials stay in the app’s memory and are never written to the browser or its command line. **A terminal workspace token can retrieve these credentials.** Limit access accordingly. After rotating passwords, users click Start browser again.
-
-> On first provisioning, the company API key is copied into a plaintext credentials file protected by filesystem permissions. Assume the user can access their key. Use individually revocable keys with appropriate limits. Provisioning an existing workspace again does not rotate its key. See [key handling and workspace setup](deploy/enterprise/README.md#开通前准备) (in Chinese).
+> This project is not affiliated with Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic. Most detailed guides are in Chinese.
 
 <a id="user"></a>
 
-### Connect and sign in as a user
+## Connect to a hosted workspace with your account
 
-Start with **Client parameters** in My workspaces. Each workspace includes a step-by-step guide: five steps from the parameters to the first message. See the [illustrated user guide](deploy/enterprise/client-guides/guide/README.en.md).
+If somebody set up a workspace for you on a CCTUN website, you do not deploy a service yourself:
 
-Connect the desktop app with your own `wss://…/ws` URL and service token. Open **Settings → Account and quota → Workspace setup**, check the workspace ID and select **Test connection**. This probes a fixed endpoint from the workspace. An HTTP response alone cannot confirm account access or model availability.
+1. Check on the website that the workspace is healthy, and install the client of the same version.
+2. In the desktop client, the web version or the iOS app, enter the website’s address, sign in with its email and password, and choose the workspace. `cctun` still uses the WSS address and token shown on the website.
+3. Open Settings → Account and quota, start the browser there to check the exit IP, and sign in with your own Claude account.
 
-| Mode | Who authorizes access | First use |
-| --- | --- | --- |
-| `terminal` | The user | Sign in and work in the official CLI through `cctun`. This mode disables graphical SDK chat. Keep passwords and verification codes private |
-| `api-key` | The administrator | Select **Check again** to verify company API configuration. No personal Claude sign-in is needed. An actual model request may incur charges |
-
-**How Alice signs in to Claude**
-
-The workspace proxy handles outbound traffic from the server. The browser started from the desktop app shows the sign-in page on Alice’s computer through the same proxy. Test each separately. Bob uses a company API key and can skip browser authorization.
-
-1. The first connection opens Settings → Account and quota. Click Start browser and check that the three check pages show the proxy’s IP. Keep the window and CC Tunnel open and return to the app.
-2. Follow the initial prompt or run `/login` in the official terminal for your workspace. Paste the link from that session into the browser you started, verify the organization and authenticate. Enter any one-time code only in the terminal that initiated sign-in.
-3. Select **Check again** in the wizard and confirm the account. Send a short message with no sensitive information to verify that the model responds. See the [user setup guide](docs/enterprise-onboarding.md) (in Chinese).
-
-### Operate the team
-
-| Situation | What to do |
-| --- | --- |
-| Proxy or task concurrency change | Save the change, then stop, apply and resume each instance individually. Stopping interrupts tasks. The proxy check samples one healthy workspace with the current configuration. Test the browser separately |
-| Cost review | Usage (用量统计) groups requests and tokens by UTC calendar month. Company API estimates trigger in-console alerts at 80% and 100% of the user’s budget. Budget changes take effect immediately. Tasks continue. Set hard limits with the model provider and use its invoice for reconciliation |
-| Review changes | Audit log (审计日志) shows the 100 most recent console events. Verify the actual state for any unconfirmed result (结果待确认). Independent CLI operations are outside this log. Back it up separately |
-| Offboarding | Disable console access, stop and verify the instance, remove its gateway route and rotate service tokens or revoke keys and seats as appropriate. Disabling the console account alone leaves the workspace running |
-| Console unavailable | Check DNS, certificate validity and firewall rules, then run `sudo journalctl -u cctun-admin -n 60` on the host. The console and workspace containers run independently. See the [operations guide](deploy/enterprise/README.md#日常管理) (in Chinese) |
-
-<a id="provider"></a>
-
-## Provider pilot · Manage customer nodes
-
-Each customer administers users, networks and credentials on their own host. The provider uses a separate local console to maintain customer records, seat allowances, expiration dates and node registrations. Reporting is off by default. Customers can choose to send signed resource summaries. The console has no remote execution or customer Docker controls.
-
-From the enterprise branch with Node.js 24 and npm, install dependencies on first use and start the demo. Open the local URL printed by the command and select **Customers and licenses** (客户与授权).
-
-```sh
-npm ci
-npm run fleet -- demo
-```
-
-![Provider demo showing customer records, lower bounds for seat usage, missing reports and expiration reminders](docs/images/enterprise-customers.png)
-
-### Connect a customer
-
-1. **Provider** — Run `npm run fleet -- manage "$HOME/cctun-provider"` and open the full private URL to create customer `org-01`. The administrator field is a contact label. The customer manages logins in their own console.
-2. **Customer** — On the node, prepare the same source branch and dependencies. Run `node deploy/enterprise/fleet.mjs init-node "$HOME/cctun-signing" org-01 east-01` with a new private directory. Send the generated Ed25519 public key only. Keep the private key on the node.
-3. **Provider** — Verify the customer ID, node ID and public key through a trusted channel, then select Register node (登记节点). Registration establishes a reporting relationship. The customer can deliver signed files manually or use `receive` and `watch` for scheduled reporting. Between hosts, forward only `POST /v1/heartbeat` through a restricted HTTPS endpoint. See [signing, import and reporting](deploy/enterprise/fleet.md) (in Chinese).
-4. **Read-only operators** — Once the customer has a registered node, run `npm run fleet -- view "$HOME/cctun-provider" org-01` to start a local node view scoped to that customer. It omits customer profiles and change history. Both the management and viewing URLs contain access credentials. Keep them private.
-
-Reports include customer and node IDs, sampling time, workspace and sample counts, host CPU and memory capacity and a signature. User lists, chats and model credentials stay with the customer. The signature verifies origin and integrity. The file is unencrypted, so use a secure channel.
-
-**Why does the console say “at least 10 / 8 seats”?** One node has reported ten workspaces and a second node’s summary is over 15 minutes old. The dashboard counts only fresh reports, flags the missing data and shows at least two seats over the allowance. Counts include disabled and unprovisioned workspaces in the manifest. These seats track the service contract independently of Claude accounts, subscriptions and the number of users online.
-
-The dashboard flags an interruption after three minutes without an expected automatic report. Expiration dates use Beijing time (UTC+8), include the last day and trigger reminders 14 days in advance. Overages and expiration generate alerts only. The pilot has no automatic billing, renewal or suspension. Revoking a node clears its summary and rejects new reports while leaving the customer’s host running.
+See the [illustrated guide](docs/client-guides/guide/README.en.md). The website’s admin console and user portal are not part of this repository.
 
 <a id="personal"></a>
 
@@ -275,13 +131,13 @@ If you have one computer and Claude Code runs well on it locally, the local vers
 
 <p align="center"><sub>Connection diagram, with one Windows computer as the example. More in <a href="docs/architecture.md">Architecture</a> (in Chinese).</sub></p>
 
-This repository publishes all of its own client, server, build and deployment source, with no separate closed-source features. **This does not make Claude Code open source**: the official CLI and Agent SDK are installed from official channels and remain subject to Anthropic's terms. Bundled third-party components keep their own licenses; see [NOTICE](NOTICE).
+This repository publishes all source of the clients, the server, the web version and the build and deployment scripts. The website behind hosted workspaces (admin console and user portal) is a separate product that is not included, and running the service yourself does not need it. **This does not make Claude Code open source**: the official CLI and Agent SDK are installed from official channels and remain subject to Anthropic's terms. Bundled third-party components keep their own licenses; see [NOTICE](NOTICE).
 
 <a id="quick-start"></a>
 
 ## 🚀 Personal quick start
 
-The following commands install the single-user service from `main`. The hardware guidance applies to personal use. For teams, follow the [console installation guide](#install-team) and size the host for concurrent workloads.
+The following commands install the single-user service from `main`. The hardware guidance applies to personal use.
 
 **Requirements**
 
@@ -369,12 +225,10 @@ Open Settings → Account and quota in the client, sign in to your Claude accoun
 > [!IMPORTANT]
 > **Connect only to a server you trust. Team members must also trust the host administrators.** While connected, the server can run any command as your user on every connected computer. A compromised server means compromised computers, and the more you connect, the more is at stake.
 
-1. 🔑 **The service token is full control.** Whoever has it can use your Claude account and run any command on every connected computer. Use the random token the script generates, do not replace it with a short password, and do not paste it into screenshots, chats or issues. For a personal deployment, replace a leaked token with `sudo cc-tunnel token` on the server. For a team, have the administrator stop the affected instance immediately and rotate its token before resuming it.
+1. 🔑 **The service token is full control.** Whoever has it can use your Claude account and run any command on every connected computer. Use the random token the script generates, do not replace it with a short password, and do not paste it into screenshots, chats or issues. For a personal deployment, replace a leaked token with `sudo cc-tunnel token` on the server. For a hosted workspace, ask its administrator to replace the token.
 2. 🧱 **It is not a sandbox.** Claude can reach everything your user can reach on that computer, not just the project folder, and can reach your other online computers. Approvals are Claude Code's own: the service tells auto approval where the project is, so work inside it goes by the rules of a local project, and changes outside it go ahead only when you asked for them; other computers are judged as any host reached over SSH. That is a judgment of each command, which can be wrong, not isolation. A command that would delete a whole drive or a home folder (or, with `rm`, the project) asks you first in every approval mode when it runs on the server; sent to one of your computers, the service refuses it outright in every approval mode, and it cannot be approved: if you really want it, run it yourself on that computer. Where the server's kernel has Landlock, Claude and the plugins cannot read the service token or change the service's program, so they cannot pass for your clients.
 3. 📤 **Data leaves your computer.** File excerpts and command output that Claude reads pass through your server to the model service. The server stores session history and the Claude login; backups contain these secrets too.
 4. 🔏 **Get the fingerprint from a trusted place.** With a self-signed certificate, the fingerprint should come from the installation summary you saw yourself on the server, not from a forwarded message.
-
-🌐 **Team ports** Users connect on their assigned HTTPS port. The console uses TCP 443; restrict it to authorized sources. Independent subdomains also need 443, so host them on a server other than the console’s. Keep workspace and database ports local.
 
 **Personal deployment ports** The server opens a single TCP port (8787 by default; 443 with nginx). The SSH port leading to your computers, and any port forward you turn on, listen only inside the container and cannot be reached from outside, and your computers need no inbound port at all. You can also allow only your own egress IP in your cloud provider's security group. Details in [Deployment and security boundaries](docs/deployment.md#端口与协议) (in Chinese).
 
@@ -399,9 +253,6 @@ Read all of it in [Your account](docs/account.en.md).
 
 | Document | Contents |
 | --- | --- |
-| [Team administration](deploy/enterprise/README.md) (in Chinese) | Installation, user manifest, permissions, resources, usage, audit and troubleshooting |
-| [Workspace setup and user sign-in](docs/enterprise-onboarding.md) (in Chinese) | Server and browser proxies, sign-in, connection tests and pilot scope |
-| [Provider operations](deploy/enterprise/fleet.md) (in Chinese) | Customers, node signatures, imports, scheduled reports and revocation |
 | 🚀 [Step-by-step guide](docs/tutorial.md) (in Chinese) | From deployment to daily use: connecting clients, signing in, switching computers, browser and phone, operations, troubleshooting, security |
 | 🩺 [Troubleshooting](docs/troubleshooting.en.md) | Connection failures, dropped connections, antivirus and SmartScreen |
 | 👤 [Your account](docs/account.en.md) | What this looks like to Anthropic, location, terms, quota, scope |

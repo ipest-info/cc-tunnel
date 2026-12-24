@@ -16,14 +16,12 @@
     "packages/protocol"
   ],
   "scripts": {
-    "workspaces": "node deploy/enterprise/workspaces.mjs",
-    "fleet": "node deploy/enterprise/fleet.mjs",
     "doctor": "node scripts/doctor.mjs",
     "check": "node scripts/check.mjs",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test --test-timeout=60000 apps/server/test/*.test.ts packages/i18n/test/*.test.mjs packages/protocol/test/*.test.ts apps/desktop/test-main/*.test.mjs apps/cli/test/*.test.mjs deploy/enterprise/*.test.mjs",
+    "test": "node --test --test-timeout=60000 apps/server/test/*.test.ts packages/i18n/test/*.test.mjs packages/protocol/test/*.test.ts apps/desktop/test-main/*.test.mjs apps/cli/test/*.test.mjs",
     "pretest:ui": "npm run build",
     "test:ui": "node scripts/test-focus.mjs --ui",
     "test:focus": "node scripts/test-focus.mjs",
@@ -45,7 +43,6 @@
     "desktop": "npm run start --workspace @cc-tunnel/desktop"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.3",
     "@playwright/test": "1.63.0",
     "@types/node": "24.10.1",
     "electron-builder": "26.15.3",
@@ -58,10 +55,5 @@
   },
   "overrides": {
     "katex": "0.19.0"
-  },
-  "dependencies": {
-    "fflate": "0.8.2",
-    "pg": "8.23.1",
-    "qrcode": "1.5.4"
   }
 }

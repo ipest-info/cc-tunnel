@@ -15,7 +15,7 @@ import { Picture } from './Picture.tsx';
 // Use the same redacted images as the offline guide. Server-only builds omit the
 // desktop toolkit, so the instructions must also work without these assets.
 const loginImages = import.meta.glob<string>(
-  '../../../deploy/enterprise/client-guides/guide/images/login-*.png',
+  '../../../docs/client-guides/guide/images/login-*.png',
   { eager: true, query: '?url', import: 'default' },
 );
 
@@ -31,8 +31,7 @@ function TerminalLoginGuide() {
     <details className="terminal-login-guide">
       <summary>{t('account:setup.loginGuide')}</summary>
       {steps.map(([name, text], index) => {
-        const src =
-          loginImages[`../../../deploy/enterprise/client-guides/guide/images/login-${name}.png`];
+        const src = loginImages[`../../../docs/client-guides/guide/images/login-${name}.png`];
         return (
           <figure key={name}>
             <figcaption>

@@ -41,11 +41,6 @@ Thumbs.db
 Desktop.ini
 .idea/
 
-# Private enterprise console accounts and audit records
-*.console.sqlite*
-.proxy-secrets/
-relay-auth.json
-
 # Generated iOS project, provisioning and distribution artifacts
 apps/ios/*.xcodeproj/
 apps/ios/CCTUN/Info.plist

@@ -423,7 +423,7 @@ export class WebAccess {
       ? { console: { url, workspace } }
       : {};
   }
-  // A ticket of the console, signed with the service token (see deploy/enterprise/web-ticket.mjs).
+  // A ticket of the console, signed with the service token.
   private ticket(text: string) {
     const [, expires, nonce, signature] =
       /^(\d{1,16})\.([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(text) ?? [];

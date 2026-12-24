@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { guideFiles } from '../deploy/enterprise/client-guides/guide-files.mjs';
+import { guideFiles } from '../docs/client-guides/guide-files.mjs';
 import { build as viteBuild } from 'vite';
 
 // A package the program loads by name while it runs, copied with what it depends on. Compiled add-ons are
@@ -204,10 +204,7 @@ export async function stageCctun(
   await addNode(root, directory, arch);
   // Use the same allowlist as the console ZIP, even in a working tree with local files.
   for (const name of guideFiles)
-    cpSync(
-      join(root, 'deploy/enterprise/client-guides/guide', name),
-      join(directory, 'guide', name),
-    );
+    cpSync(join(root, 'docs/client-guides/guide', name), join(directory, 'guide', name));
 }
 
 // The staged cctun as an electron-builder resource. electron-builder leaves out the node_modules at the root of

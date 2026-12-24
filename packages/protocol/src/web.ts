@@ -41,7 +41,7 @@ export const webProofSchema = z
   })
   .strict();
 export type WebProof = z.infer<typeof webProofSchema>;
-// The console signs a browser in with a ticket in place of the service token (see deploy/enterprise/web-ticket.mjs).
+// The console signs a browser in with a ticket in place of the service token.
 export const webLoginSchema = z.union([
   webProofSchema,
   webProofSchema.omit({ password: true }).extend({ ticket: z.string().min(1).max(256) }),
