@@ -71,7 +71,7 @@ struct ContentView: View {
             Text("CCTUN")
               .font(.system(size: 24, weight: .bold))
               .foregroundColor(.white)
-            Text("从「我的工作空间 → 客户端参数」复制地址和连接凭据。验证通过后存入本机钥匙串。")
+            Text("从「我的服务 → 客户端参数」复制地址和连接凭据。验证通过后存入本机钥匙串。")
               .font(.footnote)
               .foregroundColor(.white.opacity(0.65))
           }
