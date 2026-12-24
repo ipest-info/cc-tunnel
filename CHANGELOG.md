@@ -29,6 +29,7 @@
 - 拖动文件和文件夹，或用 Ctrl+X 剪切后粘贴。同盘内移动，按住 Ctrl 拖动可以复制。跨盘或跨电脑时只复制，保留原件。
 - 内置浏览器可以查看连接状态和网站证书。遇到自签名证书等警告，确认是自己信任的网站后，可以从“高级”继续前往，也可以在站点菜单里重新启用警告。证书被吊销或网站要求严格安全连接时不能跳过警告。（上游 #436，Pandaver）
 - `cctun tell` 和 `cctun tell --queue` 可以从管道读取多行指示。Windows 上用 PowerShell 7 把正文通过管道传入，例如 `Get-Content -Raw notes.txt | cctun tell 会话ID`，避免多行参数被截断。（问题由 szhongchao 在上游 #452 提出，管道输入来自 525300887039 的 #454）
+- 企业后台的注册邮件改用 Cloudflare Email Sending。安装和升级结束时会询问配置，没有配置时脚本和后台都会提醒，也可以单独运行 `sudo ./install-admin.sh --mail`。
 
 ### 优化改进
 
@@ -54,6 +55,7 @@
 
 - 协议版本升到 38，图形客户端、`cctun` 与服务端需要一起升级到 0.3.36。照常在图形客户端里先升级服务端，会一并安装 Claude Code 2.1.354，可能比平时多等一会儿。
 - 企业版的工作空间在维护窗口执行 `sudo ./install-admin.sh --upgrade --with-workspaces`，操作会中断任务。SSH 远端节点需另行同步镜像并重新应用工作空间。
+- 企业后台不再支持 SMTP。之前配置过 SMTP 的，升级后注册会暂停，请按提示改填 Cloudflare 参数。
 
 本仓库 fork 自 [sun168567/cc-desk-tunnel](https://github.com/sun168567/cc-desk-tunnel)。0.3.30 及更早的版本由原项目发布，这些小节里的安装命令、镜像地址、发布页和议题链接都属于原项目，不适用于本仓库；本仓库的安装方法见 [README](README.md#快速开始)。
 
