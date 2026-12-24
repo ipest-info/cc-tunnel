@@ -88,7 +88,8 @@ function listening(port) {
   });
 }
 async function until(check) {
-  for (let attempt = 0; attempt < 150; attempt++) {
+  // The first start of PowerShell on a fresh Windows runner can take more than 15 seconds.
+  for (let attempt = 0; attempt < 300; attempt++) {
     if (await check()) return;
     await delay(100);
   }
@@ -176,7 +177,7 @@ test(
 
 test(
   'application-owned OpenSSH closes its loopback listener and removes keys on client shutdown',
-  { skip: !available, timeout: 30000 },
+  { skip: !available, timeout: 60000 },
   async () => {
     const { directory, port } = await prepare();
     const host = spawn('pwsh.exe', hostArgs(directory), {
@@ -210,7 +211,7 @@ test(
 
 test(
   'commands from the application-owned OpenSSH run without a visible console window',
-  { skip: !available, timeout: 30000 },
+  { skip: !available, timeout: 60000 },
   async () => {
     const { directory, port, metadata } = await prepare();
     const host = spawn('pwsh.exe', hostArgs(directory), { windowsHide: true, stdio: 'ignore' });
@@ -257,7 +258,7 @@ test(
 
 test(
   'abrupt client exit is detected by the component host and reclaims OpenSSH',
-  { skip: !available, timeout: 30000 },
+  { skip: !available, timeout: 60000 },
   async () => {
     const { directory, port } = await prepare();
     const source = `
@@ -301,7 +302,7 @@ test(
 
 test(
   'closing the application component job terminates an in-flight SSH command',
-  { skip: !available, timeout: 30000 },
+  { skip: !available, timeout: 60000 },
   async () => {
     const { directory, port, metadata } = await prepare();
     const fixture = await mkdtemp(join(tmpdir(), 'cc-tunnel-test-'));
@@ -378,7 +379,7 @@ async function permissions(path) {
 
 test(
   'the SSH runtime directory and its keys are reachable by this user alone',
-  { skip: !available, timeout: 30000 },
+  { skip: !available, timeout: 60000 },
   async () => {
     const { directory } = await prepare();
     try {
@@ -395,7 +396,7 @@ test(
 
 test(
   'a runtime directory that already keeps its own entries ends reachable by this user alone',
-  { skip: !available, timeout: 30000 },
+  { skip: !available, timeout: 60000 },
   async () => {
     const made = await mkdtemp(join(tmpdir(), 'cc-tunnel-ssh-'));
     // Inherited entries become entries of its own, those of SYSTEM and Administrators among them.
@@ -412,7 +413,7 @@ test(
 
 test(
   'preparing fails at once where this user may write but not change permissions',
-  { skip: !available, timeout: 30000 },
+  { skip: !available, timeout: 60000 },
   async () => {
     const directory = await mkdtemp(join(tmpdir(), 'cc-tunnel-ssh-'));
     try {
