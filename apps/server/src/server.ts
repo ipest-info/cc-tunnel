@@ -58,6 +58,7 @@ import {
 } from '@cc-tunnel/protocol';
 import type {
   AccountState,
+  OwnProxy,
   Workspace,
   BgAnswer,
   BgOffer,
@@ -321,6 +322,7 @@ type CommandOf<T extends Command['type']> = Extract<Command, { type: T }>;
 export type ServerOptions = {
   workspace?: Workspace;
   roxy?: ReturnType<typeof roxyExchange>;
+  ownProxy?: OwnProxy;
   workspaceProbe?: ReturnType<typeof workspaceProbe>;
   token: string;
   dataDir: string;
@@ -3014,6 +3016,7 @@ export function createProxyServer(options: ServerOptions) {
       workspaceCheck: checkNetwork ? true : undefined,
       workspaceRoxy:
         options.roxy && workspace?.network === 'proxy' && !peer.browser ? true : undefined,
+      ownProxy: peer.browser ? undefined : options.ownProxy,
       protocolVersion: PROTOCOL_VERSION,
       connectionId: peer.id,
       adapter,

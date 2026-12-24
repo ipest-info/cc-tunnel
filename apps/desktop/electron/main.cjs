@@ -18,7 +18,7 @@ const {
   protocol,
 } = require('electron');
 const path = require('node:path');
-const { workspaceBrowsers } = require('./workspace-browser.cjs');
+const { ownBrowsers, workspaceBrowsers } = require('./workspace-browser.cjs');
 const {
   closeSync,
   existsSync,
@@ -934,6 +934,40 @@ handle('workspace:browser', async (event, id) => {
     const proxy = await connection.workspaceProxy(id);
     if (bridge === connection) return proxy;
   });
+});
+// The same for a service of the user's own. The window hands over the account that was typed, and learns only whether
+// one is kept.
+const ownBrowser = ownBrowsers({
+  browsers,
+  encrypt: (text) => encrypt(text),
+  decrypt: (text) => safeStorage.decryptString(Buffer.from(text, 'base64')),
+});
+function ownProxyOf(event) {
+  if (event.sender !== mainWindow?.webContents) throw new Error('Untrusted renderer');
+  const proxy = connectionId ? bridge?.ownProxy() : undefined;
+  if (!proxy) return {};
+  return {
+    proxy,
+    directory: path.join(connections.directory(base, connectionId), 'workspace-browser'),
+  };
+}
+handle('own-browser:kept', (event) => {
+  const { proxy, directory } = ownProxyOf(event);
+  return !!proxy && ownBrowser.kept(directory, proxy);
+});
+handle('own-browser:forget', (event) => {
+  const { directory } = ownProxyOf(event);
+  if (directory) ownBrowser.forget(directory);
+});
+handle('own-browser:open', (event, typed) => {
+  const { proxy, directory } = ownProxyOf(event);
+  if (typed === undefined || typed === null) return ownBrowser.open(directory, proxy);
+  const { username, password, remember } = typed;
+  if (
+    ![username, password].every((text) => typeof text === 'string' && text && text.length <= 1024)
+  )
+    return 'account';
+  return ownBrowser.open(directory, proxy, { username, password, remember: remember === true });
 });
 handle('cctun:open', async (_event, request) => {
   const { openSession } = await import(pathToFileURL(path.join(__dirname, 'cctun.mjs')).href);

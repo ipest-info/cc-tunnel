@@ -107,6 +107,25 @@ declare global {
       ) => Promise<
         'opened' | 'noBrowser' | 'proxy' | 'proxyAuth' | 'proxyFailed' | 'busy' | 'failed'
       >;
+      // The same for a service of the user's own, with the account of its proxy that the user types or had kept.
+      ownBrowser: {
+        kept: () => Promise<boolean>;
+        forget: () => Promise<void>;
+        open: (account?: {
+          username: string;
+          password: string;
+          remember: boolean;
+        }) => Promise<
+          | 'opened'
+          | 'account'
+          | 'noBrowser'
+          | 'proxy'
+          | 'proxyAuth'
+          | 'proxyFailed'
+          | 'busy'
+          | 'failed'
+        >;
+      };
       openExternal: (url: string) => Promise<void>;
       openWeb: (url: string) => Promise<void>;
       // A web address a reply links to, in the user's browser.

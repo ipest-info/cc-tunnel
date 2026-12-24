@@ -160,6 +160,7 @@ export type ClientState = {
   serverDeviceId: string | null;
   workspaceCheck?: boolean;
   workspace?: Extract<ServerMessage, { type: 'ready' }>['workspace'];
+  ownProxy?: Extract<ServerMessage, { type: 'ready' }>['ownProxy'];
   // The service's files as the file panel reaches them, where it offers them (see FilePanel.tsx).
   files: NonNullable<Extract<ServerMessage, { type: 'ready' }>['files']> | null;
   // The user's computers connected to the service now, and whether commands reach each yet. Another
@@ -360,6 +361,7 @@ export class ProxyClient {
     this.update({
       status: 'connecting',
       workspace: undefined,
+      ownProxy: undefined,
       workspaceCheck: false,
       device,
       browser: null,
@@ -414,6 +416,7 @@ export class ProxyClient {
     this.update({
       status: 'connecting',
       workspace: undefined,
+      ownProxy: undefined,
       workspaceCheck: false,
       device: null,
       browser: null,
@@ -586,6 +589,7 @@ export class ProxyClient {
           browser: message.browser ?? null,
           serverDeviceId: message.serverDeviceId,
           workspace: message.workspace,
+          ownProxy: message.ownProxy,
           workspaceCheck: !!message.workspaceCheck,
           ...(message.workspace && { account: null, capabilities: null, setupToken: null }),
           files: message.files ?? null,

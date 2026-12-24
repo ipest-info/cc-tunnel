@@ -369,3 +369,63 @@ test('the browser starts for this workspace only, and says why it did not', asyn
     'alice',
   ]);
 });
+
+test('the browser for a self-hosted service asks for the password of its proxy once', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const opened: unknown[] = [];
+    let kept = false;
+    Object.assign(window, { opened });
+    const ownBrowser = {
+      kept: async () => kept,
+      forget: async () => void (kept = false),
+      open: async (account?: { password: string; remember: boolean }) => {
+        opened.push(account ?? 'kept');
+        if (account?.password === 'wrong') return 'proxyAuth';
+        if (account) kept = account.remember;
+        return 'opened';
+      },
+    };
+    Object.assign(window, { ownBrowser });
+  });
+  await page.goto('/workspace-demo.html');
+  await page.evaluate(async () => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    const { createElement } = (await load('/@id/react')).default;
+    const { createRoot } = (await load('/@id/react-dom/client')).default;
+    const { OwnBrowser } = await load('/src/OwnBrowser.tsx');
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    createRoot(host).render(
+      createElement(OwnBrowser, {
+        own: { proxy: 'http://proxy.example.com:8080', username: 'alice' },
+        connected: true,
+        desktop: (window as unknown as { ownBrowser: unknown }).ownBrowser,
+      }),
+    );
+  });
+  const card = page.getByRole('region', { name: '启动登录浏览器' });
+  const start = card.getByRole('button', { name: '启动浏览器', exact: true });
+  const password = card.getByLabel('代理密码', { exact: true });
+  await expect(card).toContainText('http://proxy.example.com:8080');
+  await expect(card.getByLabel('代理账号', { exact: true })).toHaveValue('alice');
+  await expect(start).toBeDisabled();
+  await password.fill('wrong');
+  await start.click();
+  await expect(card.getByRole('status')).toContainText('代理拒绝了账号或密码');
+  await password.fill('secret');
+  await start.click();
+  await expect(card.getByRole('status')).toContainText('浏览器已启动');
+  await expect(password).toHaveCount(0);
+  await start.click();
+  await card.getByRole('button', { name: '更换账密', exact: true }).click();
+  await expect(password).toHaveValue('');
+  expect(await page.evaluate(() => (window as unknown as { opened: unknown[] }).opened)).toEqual([
+    { username: 'alice', password: 'wrong', remember: true },
+    { username: 'alice', password: 'secret', remember: true },
+    'kept',
+  ]);
+  await page.setViewportSize({ width: 390, height: 780 });
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+});

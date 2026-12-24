@@ -261,4 +261,47 @@ function workspaceBrowsers({
   };
 }
 
-module.exports = { browserArguments, browserPaths, testPages, workspaceBrowsers };
+// The browser for a service of the user's own. The service names its proxy and the account, the user types the password.
+// It is kept only when asked, encrypted, and only for the proxy it was typed for.
+function ownBrowsers({ browsers, encrypt, decrypt }) {
+  const file = (directory) => path.join(directory, 'own-proxy.json');
+  function read(directory, proxy) {
+    try {
+      const kept = JSON.parse(fs.readFileSync(file(directory), 'utf8'));
+      if (kept.proxy !== proxy) return;
+      const { username, password } = JSON.parse(decrypt(kept.account));
+      return { username, password };
+    } catch {
+      // Nothing kept, or kept by another account of the system.
+    }
+  }
+  const forget = (directory) => fs.rmSync(file(directory), { force: true });
+  return {
+    kept: (directory, own) => !!(own && read(directory, own.proxy)),
+    forget,
+    // `directory` belongs to the connection. `typed` is missing when the kept account is to be used.
+    async open(directory, own, typed) {
+      if (!own) return 'proxy';
+      const account = typed ?? read(directory, own.proxy);
+      if (!account) return 'account';
+      const { username, password } = account;
+      const result = await browsers.open(path.join(directory, '_own'), async () => ({
+        proxy: own.proxy,
+        username,
+        password,
+      }));
+      if (result === 'proxyAuth' && !typed) forget(directory);
+      if (result === 'opened' && typed) {
+        const secret = typed.remember && encrypt(JSON.stringify({ username, password }));
+        if (secret)
+          fs.writeFileSync(file(directory), JSON.stringify({ proxy: own.proxy, account: secret }), {
+            mode: 0o600,
+          });
+        else forget(directory);
+      }
+      return result;
+    },
+  };
+}
+
+module.exports = { browserArguments, browserPaths, ownBrowsers, testPages, workspaceBrowsers };

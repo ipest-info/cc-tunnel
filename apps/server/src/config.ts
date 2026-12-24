@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { workspaceSchema } from '@cc-tunnel/protocol';
+import { ownProxySchema, workspaceSchema } from '@cc-tunnel/protocol';
 import { roxyExchange } from './workspace-roxy.ts';
 import type { ServerOptions } from './server.ts';
 
@@ -26,6 +26,23 @@ export function clearServiceVariables(env: NodeJS.ProcessEnv) {
       delete env[name];
 }
 
+// Where another computer reaches the proxy of this service, without its password. None for a proxy that asks for no
+// account, or that only this server can reach.
+export function ownProxy(value?: string) {
+  if (!value || !URL.canParse(value)) return;
+  const { protocol, hostname, port, username, password } = new URL(value);
+  if (!password || /^(localhost|127\.|0\.0\.0\.0$)/.test(hostname)) return;
+  let name;
+  try {
+    name = decodeURIComponent(username);
+  } catch {
+    return;
+  }
+  return ownProxySchema.safeParse({
+    proxy: `${protocol}//${hostname}:${port || (protocol === 'https:' ? 443 : 80)}`,
+    username: name,
+  }).data;
+}
 export function environmentConfig(env: NodeJS.ProcessEnv, defaultDataDir: string) {
   const native = env.PROXY_ADAPTER === 'claude-code';
   const reverseProxy = env.PROXY_TLS_MODE === 'reverse-proxy';
@@ -63,6 +80,7 @@ export function environmentConfig(env: NodeJS.ProcessEnv, defaultDataDir: string
     env.HTTPS_PROXY === 'http://egress-only:3128'
       ? { roxy: roxyExchange() }
       : {}),
+    ownProxy: native && !managed ? ownProxy(env.HTTPS_PROXY ?? env.https_proxy) : undefined,
     // Read here, with the other settings: the service's variables are cleared before the server is made.
     managedWeb: !!workspace && reverseProxy && env.PROXY_MANAGED_WEB === '1',
     token: env.PROXY_TOKEN ?? '',

@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import {
   browserArguments,
   browserPaths,
+  ownBrowsers,
   testPages,
   workspaceBrowsers,
 } from '../electron/workspace-browser.cjs';
@@ -187,4 +188,39 @@ test('after a restart a browser left open finds its port again, and one start ru
   t.after(() => again.close());
   assert.equal(await again.open(directory, get), 'opened');
   assert.equal(portOf(launches[1]), portOf(launches[0]));
+});
+
+test('the account for a proxy of the user’s own is kept only when asked, encrypted, and for that proxy', async (t) => {
+  const { proxy } = await startProxy(t);
+  const { browsers, directory, launches } = setup(t);
+  const code = (text) => Buffer.from(text).toString('base64');
+  const own = ownBrowsers({
+    browsers,
+    encrypt: code,
+    decrypt: (text) => Buffer.from(text, 'base64').toString(),
+  });
+  const server = { proxy, username: 'alice' };
+  const typed = { ...account, remember: true };
+  assert.equal(await own.open(directory, undefined, typed), 'proxy');
+  assert.equal(await own.open(directory, server), 'account');
+  assert.equal(await own.open(directory, server, { ...typed, password: 'old' }), 'proxyAuth');
+  assert.equal(own.kept(directory, server), false);
+  assert.equal(await own.open(directory, server, { ...typed, remember: false }), 'opened');
+  assert.equal(own.kept(directory, server), false);
+  assert.equal(await own.open(directory, server, typed), 'opened');
+  assert.equal(own.kept(directory, server), true);
+  assert.doesNotMatch(readFileSync(join(directory, 'own-proxy.json'), 'utf8'), /p@ss|alice/);
+  assert.equal(await own.open(directory, server), 'opened');
+  assert.equal(launches.length, 3);
+  assert.doesNotMatch(launches.map(({ args }) => args.join(' ')).join(' '), /p@ss/);
+  // Another proxy on the server: the kept account is never sent there.
+  const moved = { ...server, proxy: 'http://127.0.0.1:9' };
+  assert.equal(own.kept(directory, moved), false);
+  assert.equal(await own.open(directory, moved), 'account');
+  own.forget(directory);
+  assert.equal(await own.open(directory, server), 'account');
+  // A system that cannot encrypt keeps nothing.
+  const plain = ownBrowsers({ browsers, encrypt: () => '', decrypt: () => '' });
+  assert.equal(await plain.open(directory, server, typed), 'opened');
+  assert.equal(plain.kept(directory, server), false);
 });

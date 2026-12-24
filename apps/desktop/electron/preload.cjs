@@ -176,6 +176,11 @@ contextBridge.exposeInMainWorld('desktop', {
   },
   upgradeService: (config) => invoke('service:upgrade', config),
   openWorkspaceBrowser: (id) => invoke('workspace:browser', id),
+  ownBrowser: {
+    kept: () => invoke('own-browser:kept'),
+    forget: () => invoke('own-browser:forget'),
+    open: (account) => invoke('own-browser:open', account),
+  },
   openInCctun: (request) => invoke('cctun:open', request),
   onServiceUpgrade: (callback) => {
     const listener = (_event, update) => callback(update);

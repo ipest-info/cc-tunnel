@@ -63,6 +63,20 @@ export type Resources = {
         failed: '浏览器启动失败，请重试。';
       };
     };
+    own: {
+      title: '启动登录浏览器';
+      intro: '用这台电脑上的 Chrome 或 Edge 打开一个独立窗口，通过你服务器上配置的代理上网，用来登录 Claude。代理密码只在你的服务器上，请自己输入。';
+      address: '代理地址';
+      username: '代理账号';
+      password: '代理密码';
+      remember: '加密保存在这台电脑，下次不用输入';
+      change: '更换账密';
+      result: {
+        account: '请输入代理账号和密码。';
+        proxyAuth: '代理拒绝了账号或密码，浏览器未启动。请核对后重新输入。';
+        proxyFailed: '这台电脑连不上代理，浏览器未启动。请检查网络。如果代理限制了来源 IP，请把这台电脑的公网 IP 也加入白名单。';
+      };
+    };
     readFailed: '读取失败。';
     usage: {
       title: '调用日志';
@@ -5548,6 +5562,16 @@ export type Messages = {
   'account:setup.browserResult.proxyFailed': Record<string, never>;
   'account:setup.browserResult.busy': Record<string, never>;
   'account:setup.browserResult.failed': Record<string, never>;
+  'account:own.title': Record<string, never>;
+  'account:own.intro': Record<string, never>;
+  'account:own.address': Record<string, never>;
+  'account:own.username': Record<string, never>;
+  'account:own.password': Record<string, never>;
+  'account:own.remember': Record<string, never>;
+  'account:own.change': Record<string, never>;
+  'account:own.result.account': Record<string, never>;
+  'account:own.result.proxyAuth': Record<string, never>;
+  'account:own.result.proxyFailed': Record<string, never>;
   'account:readFailed': Record<string, never>;
   'account:usage.title': Record<string, never>;
   'account:usage.back': Record<string, never>;

@@ -125,3 +125,26 @@ test('workspace configuration requires native mode and only publishes network la
     'terminal',
   );
 });
+test('a service of its owner’s own names its proxy and the account, never the password', () => {
+  const of = (HTTPS_PROXY?: string, more = {}) =>
+    environmentConfig({ ...native, HTTPS_PROXY, ...more }, '/state').options.ownProxy;
+  assert.deepEqual(of('http://us%40er:se%3Acret@proxy.example.com:8080'), {
+    proxy: 'http://proxy.example.com:8080',
+    username: 'us@er',
+  });
+  assert.equal(of('https://user:secret@proxy.example.com')?.proxy, 'https://proxy.example.com:443');
+  assert.equal(of('http://user:secret@proxy.example.com:80')?.proxy, 'http://proxy.example.com:80');
+  for (const value of [
+    undefined,
+    'not a url',
+    'http://proxy.example.com:8080',
+    'http://user:secret@127.0.0.1:7890',
+    'http://user:secret@localhost:7890',
+    'socks5://user:secret@proxy.example.com:1080',
+  ])
+    assert.equal(of(value), undefined);
+  assert.equal(
+    of('http://user:secret@proxy.example.com:8080', { PROXY_WORKSPACE_ID: 'alice' }),
+    undefined,
+  );
+});

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { WorkspaceSetup } from './WorkspaceSetup.tsx';
+import { OwnBrowser } from './OwnBrowser.tsx';
 import {
   UserRound,
   RefreshCw,
@@ -156,6 +157,13 @@ export default function AccountPanel({
           openTerminal={openTerminal}
           connected={client.state.status === 'connected'}
           check={() => client.request({ type: 'account.status' })}
+        />
+      )}
+      {!usageOnly && client.state.ownProxy && window.desktop?.ownBrowser && (
+        <OwnBrowser
+          key={`own:${client.state.connectionId}`}
+          own={client.state.ownProxy}
+          connected={client.state.status === 'connected'}
         />
       )}
       {!usageOnly && (

@@ -243,6 +243,7 @@ export async function openProxyBridge(
   // Kept for the installer download, which uses the same secret and certificate check as the connection.
   let token = '';
   let terminalWorkspace;
+  let ownProxy;
   let proxyRequest;
   let release;
   let webUrl = null;
@@ -438,6 +439,7 @@ export async function openProxyBridge(
         const workspace = message.workspace;
         terminalWorkspace =
           message.workspaceRoxy && workspace?.network === 'proxy' ? workspace.id : undefined;
+        ownProxy = message.ownProxy;
       }
       // Never forward the secret to the renderer, including late or unsolicited replies.
       if (message.type === 'workspace.roxy.proxy') {
@@ -811,6 +813,9 @@ export async function openProxyBridge(
         pair.remote.send(JSON.stringify({ type: 'workspace.roxy.get', requestId }));
       });
     },
+    // The proxy of a service of the user's own. Its password is not known here.
+    ownProxy: () =>
+      closed || leaving || pair?.remote.readyState !== WebSocket.OPEN ? undefined : ownProxy,
     openFiles,
     webUrl: () => (closed ? null : webUrl),
     // The installer the service last announced, if any.

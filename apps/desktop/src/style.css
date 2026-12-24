@@ -6058,6 +6058,45 @@ dialog:has(.cctun-dialog) {
   font-size: 12px;
   margin: 7px 0 0;
 }
+.own-browser {
+  margin-bottom: 20px;
+}
+.own-browser > p {
+  margin: 6px 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.own-browser > p.muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+.own-browser form {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.own-browser dl {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+}
+.own-browser dt {
+  color: var(--text-2);
+}
+.own-browser dd {
+  margin: 0;
+  font-weight: 600;
+}
+.own-browser label {
+  margin: 0;
+}
+.own-browser .own-field {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 320px);
+  gap: 10px;
+}
 .workspace-setup .button {
   height: auto;
   white-space: normal;

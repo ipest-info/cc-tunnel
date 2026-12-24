@@ -15,12 +15,21 @@ export const workspaceSchema = z
   .strict();
 export type Workspace = z.infer<typeof workspaceSchema>;
 
+// The proxy a service of its owner's own goes out through. Its password never leaves that server: the owner types it
+// on the computer that starts a browser.
+const proxyAddress = z
+  .string()
+  .max(280)
+  .regex(/^https?:\/\/[a-zA-Z0-9.-]+:[0-9]{1,5}$/);
+export const ownProxySchema = z.strictObject({
+  proxy: proxyAddress,
+  username: z.string().min(1).max(256),
+});
+export type OwnProxy = z.infer<typeof ownProxySchema>;
+
 // Sensitive: native bridge only, never part of Workspace, ready or a broadcast.
 export const workspaceProxySchema = z.strictObject({
-  proxy: z
-    .string()
-    .max(280)
-    .regex(/^https?:\/\/[a-zA-Z0-9.-]+:[0-9]{1,5}$/),
+  proxy: proxyAddress,
   username: z.string().min(1).max(256),
   password: z.string().min(1).max(1024),
 });

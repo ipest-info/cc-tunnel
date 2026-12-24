@@ -59,6 +59,20 @@
       "failed": "The browser could not be started. Try again."
     }
   },
+  "own": {
+    "title": "Start sign-in browser",
+    "intro": "Opens a separate window of this computer’s Chrome or Edge that goes out through the proxy set up on your server, to sign in to Claude. The proxy password is only on your server, so type it here.",
+    "address": "Proxy",
+    "username": "Username",
+    "password": "Password",
+    "remember": "Keep it encrypted on this computer",
+    "change": "Change account",
+    "result": {
+      "account": "Enter the proxy username and password.",
+      "proxyAuth": "The proxy rejected the username or password, so the browser was not started. Check them and try again.",
+      "proxyFailed": "This computer cannot reach the proxy, so the browser was not started. Check your network. If the proxy only accepts certain IP addresses, add this computer’s public IP too."
+    }
+  },
   "readFailed": "Couldn’t read.",
   "usage": {
     "title": "Call log",

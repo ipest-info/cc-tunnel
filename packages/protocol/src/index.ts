@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { workspaceSchema, workspaceNetworkSchema, workspaceProxySchema } from './workspace.ts';
+import {
+  ownProxySchema,
+  workspaceSchema,
+  workspaceNetworkSchema,
+  workspaceProxySchema,
+} from './workspace.ts';
 export * from './workspace.ts';
 import { webCommandSchemas, webSettingsStateSchema, webTotpSetupSchema } from './web.ts';
 import { webCertificateStateSchema } from './web-certificate.ts';
@@ -1533,6 +1538,7 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
     workspace: workspaceSchema.optional(),
     workspaceCheck: z.literal(true).optional(),
     workspaceRoxy: z.literal(true).optional(),
+    ownProxy: ownProxySchema.optional(),
     protocolVersion: z.literal(PROTOCOL_VERSION),
     connectionId: id,
     adapter: z.enum(['simulation', 'claude-code']),
