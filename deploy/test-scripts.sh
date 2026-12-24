@@ -13,7 +13,7 @@ mkdir -p "$TEMP/bin" "$MOCK_RELEASE"
 program() {
   mkdir -p "$1/deploy/docker" "$1/apps/desktop"
   for file in manage.sh install.sh install-source.sh; do tr -d '\r' < "$ROOT/deploy/$file" > "$1/deploy/$file"; done
-  cp "$ROOT/deploy/compose.yml" "$1/deploy/"
+  cp "$ROOT/deploy/compose.yml" "$ROOT/deploy/compose.network.yml" "$1/deploy/"
   cp "$ROOT/deploy/docker/compose.yaml" "$1/deploy/docker/"
   printf '{\n  "version": "%s",\n}\n' "$2" > "$1/apps/desktop/package.json"
 }
@@ -34,6 +34,8 @@ case "$1 $2" in
     [[ "$*" != *'{{.Id}}'* ]] || echo "sha256:${*: -1}"
     exit ;;
   'image rm') exit 0 ;;
+  'network ls') [[ -z "${MOCK_RANGES:-}" ]] || echo 0123456789ab; exit ;;
+  'network inspect') printf '%s\n' ${MOCK_RANGES:-}; exit ;;
   'inspect '*) echo healthy; exit ;;
 esac
 case " $* " in
@@ -107,6 +109,30 @@ CC_TUNNEL_BUILD=1 CC_TUNNEL_UNPACKED=1 manage upgrade > /dev/null
 deployment 1.2.3
 MISSING_IMAGE=1 manage up
 grep -q '^pull ghcr.io/ipest-info/cc-tunnel:1.2.3' "$MOCK_LOG"
+
+# A network of its own, beside those that are taken. The data stays, and an older deployment has none until asked.
+deployment 1.2.3
+manage network | grep -q 'Docker'
+manage up
+! grep -q 'compose.network.yml' "$MOCK_LOG"
+manage network 10.99.7.0/24 | grep -q '10.99.7.0/24'
+grep -qx "SUBNET='10.99.7.0/24'" "$PROXY_DEPLOY_CONFIG"
+grep -q ' down$' "$MOCK_LOG"
+grep -q 'compose.network.yml up -d' "$MOCK_LOG"
+if MOCK_RANGES='10.0.0.0/8 fd00::/64' manage network 10.99.8.0/24 > /dev/null 2>&1; then
+  echo 'A range in use was taken.' >&2; exit 1
+fi
+grep -qx "SUBNET='10.99.7.0/24'" "$PROXY_DEPLOY_CONFIG"
+for bad in 10.99.8.0 10.99.8.0/30 10.99.300.0/24 nonsense; do
+  if manage network "$bad" > /dev/null 2>&1; then echo "The range $bad was taken." >&2; exit 1; fi
+done
+MOCK_RANGES='10.0.0.0/8 172.16.0.0/12 192.168.240.0/23' manage network auto > /dev/null
+grep -Eqx "SUBNET='192\.168\.24[2-9]\.0/24'" "$PROXY_DEPLOY_CONFIG"
+if MOCK_RANGES='10.0.0.0/8 172.16.0.0/12 192.168.0.0/16' manage network auto > /dev/null 2>&1; then
+  echo 'A range was found where none is free.' >&2; exit 1
+fi
+manage network docker > /dev/null
+grep -qx "SUBNET=''" "$PROXY_DEPLOY_CONFIG"
 
 # upgrade fetches the newest release, checks it, unpacks it and goes on with the script it brought. The image it
 # replaces goes; one of the administrator's own stays.

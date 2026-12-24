@@ -27,6 +27,7 @@ usage() {
   manage.sh client INSTALLER_EXE              向连接的客户端提供一个 Windows 安装包
   manage.sh token [SECRET]                    更换服务凭据（省略时随机生成）并重启
   manage.sh web [on|off]                      启用或关闭网页版并重启；省略时只显示状态
+  manage.sh network [auto|docker|CIDR]        显示或更换容器网段：自动避开已占用的，交给 Docker，或指定一个
   manage.sh release-token [FILE]              保存跟随发布用的只读 GitHub 令牌（省略：删除）
   manage.sh backup [FILE|DIRECTORY]            把全部数据存成一个 .tar.gz（默认：当前目录下带日期的文件）
   manage.sh restore BACKUP [--yes]            用备份替换这套部署的数据，替换前先另存
@@ -61,6 +62,7 @@ Usage:
   manage.sh client INSTALLER_EXE              offer a Windows installer to connected clients
   manage.sh token [SECRET]                    replace the service token (random when omitted) and restart
   manage.sh web [on|off]                      turn browser access on or off and restart; alone, show its state
+  manage.sh network [auto|docker|CIDR]        show or change the container network: a free one, Docker's choice, or yours
   manage.sh release-token [FILE]              save a read-only GitHub token for following releases (none: remove)
   manage.sh backup [FILE|DIRECTORY]            save all data in one .tar.gz (default: a dated file here)
   manage.sh restore BACKUP [--yes]            replace this deployment's data with a backup, saving it first
@@ -115,7 +117,73 @@ service_var() {
   [[ "$(id -u)" != 0 ]] || chown 1000:1000 "$temp"
   mv -- "$temp" "$file"
 }
-dc() { docker compose --env-file "$CONFIG" -p "$PROJECT_NAME" -f "$COMPOSE" "$@"; }
+dc() {
+  local files=(-f "$COMPOSE")
+  [[ -z "${SUBNET:-}" ]] || files+=(-f "$ROOT/deploy/compose.network.yml")
+  docker compose --env-file "$CONFIG" -p "$PROJECT_NAME" "${files[@]}" "$@"
+}
+start_service() {
+  dc up -d --no-build || fail "启动失败，原因见上面 Docker 的提示。提到 address pools 或 Pool overlaps 时，运行 $(self) network auto 更换网段。" \
+    "Docker could not start it; see its message above. If that names address pools or Pool overlaps, run $(self) network auto."
+  wait_healthy
+}
+# Networks as a.b.c.d/bits. Docker avoids those that this server has a route to, but not those that are reached
+# through the default gateway, such as the rest of a cloud network, or a VPN that is not connected yet.
+valid_range() {
+  [[ "$1" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})/([0-9]{1,2})$ ]] \
+    && ((10#${BASH_REMATCH[1]} < 256 && 10#${BASH_REMATCH[2]} < 256 && 10#${BASH_REMATCH[3]} < 256 \
+      && 10#${BASH_REMATCH[4]} < 256 && 10#${BASH_REMATCH[5]} <= 32))
+}
+ip_number() { local a b c d; IFS=. read -r a b c d <<< "$1"; echo $(((10#$a << 24) + (10#$b << 16) + (10#$c << 8) + 10#$d)); }
+overlaps() {
+  local bits=$((10#${1#*/} < 10#${2#*/} ? 10#${1#*/} : 10#${2#*/}))
+  local mask=$(((0xffffffff << (32 - bits)) & 0xffffffff))
+  ((($(ip_number "${1%/*}") & mask) == ($(ip_number "${2%/*}") & mask)))
+}
+is_private() { overlaps "$1/32" 10.0.0.0/8 || overlaps "$1/32" 172.16.0.0/12 || overlaps "$1/32" 192.168.0.0/16; }
+# Every range that a route or a Docker network uses, one on each line.
+used_ranges() {
+  local dest mask bits ids _
+  if [[ -r /proc/net/route ]]; then
+    # Little-endian hexadecimal numbers.
+    while read -r _ dest _ _ _ _ _ mask _; do
+      [[ "$dest" =~ ^[0-9A-F]{8}$ && "$mask" =~ ^[0-9A-F]{8}$ && "$mask" != 00000000 ]] || continue
+      bits=0; mask=$((16#$mask))
+      while ((mask)); do bits=$((bits + (mask & 1))); mask=$((mask >> 1)); done
+      echo "$((16#${dest:6:2})).$((16#${dest:4:2})).$((16#${dest:2:2})).$((16#${dest:0:2}))/$bits"
+    done < /proc/net/route
+  fi
+  ids="$(docker network ls -q 2>/dev/null || true)"
+  # shellcheck disable=SC2086 # one argument for each network
+  [[ -z "$ids" ]] || docker network inspect --format '{{range .IPAM.Config}}{{println .Subnet}}{{end}}' $ids 2>/dev/null || true
+}
+# The private networks around this server and its resolvers, as wide as clouds usually make them.
+near_ranges() {
+  local ip
+  {
+    ip -4 -o addr show 2>/dev/null | awk '{ sub("/.*", "", $4); print $4 }' || true
+    awk '$1 == "nameserver" { print $2 }' /etc/resolv.conf 2>/dev/null || true
+  } | while read -r ip; do
+    if valid_range "$ip/16" && is_private "$ip"; then echo "$ip/16"; fi
+  done
+}
+is_free() {
+  local range
+  for range in $2; do
+    if valid_range "$range" && overlaps "$1" "$range"; then return 1; fi
+  done
+}
+free_subnet() {
+  local taken base n
+  taken="$(used_ranges; near_ranges)"
+  for base in 10.{213..223} 172.{31..28} 192.168; do
+    for n in {240..249}; do
+      n="$base.$n.0/24"
+      if is_free "$n" "$taken"; then echo "$n"; return; fi
+    done
+  done
+  return 1
+}
 load() {
   [[ -f "$CONFIG" ]] || fail "没有部署配置，请先执行 init。" "Run init first."
   # This file is a private, locally generated deployment configuration.
@@ -441,8 +509,7 @@ case "$command" in
     load
     link_command
     prepare_image
-    dc up -d --no-build
-    wait_healthy
+    start_service
     summary
     exit ;;
   init)
@@ -526,6 +593,7 @@ case "$command" in
       write_var MODE "$MODE"
       write_var CONNECTION_URL "$URL"
       write_var PROXY_IMAGE cc-tunnel:local
+      write_var SUBNET "$(free_subnet || true)"
       [[ -z "${CC_TUNNEL_LANG:-}" ]] || write_var SCRIPT_LANG "$(t zh en)"
       [[ "${CC_TUNNEL_SOURCE:-}" != 1 ]] || write_var IMAGE_FROM source
     } > "$CONFIG"
@@ -547,7 +615,7 @@ case "$command" in
     pull_image ;;
   up)
     docker image inspect "$PROXY_IMAGE" >/dev/null 2>&1 || prepare_image
-    dc up -d --no-build; wait_healthy ;;
+    start_service ;;
   status) dc ps ;;
   logs) dc logs --tail=100 -f ;;
   stop) dc stop ;;
@@ -589,7 +657,7 @@ case "$command" in
     prepare_image
     # The port frp had before 0.2.10 is no longer published; its setting goes with it.
     if grep -q '^FRPS_PORT=' "$CONFIG"; then sed -i '/^FRPS_PORT=/d' "$CONFIG"; fi
-    dc up -d --no-build; wait_healthy
+    start_service
     # Each image is a few gigabytes. The one replaced goes, if it is one of this project's that can be had again.
     if [[ "$previous" != "$PROXY_IMAGE" && "$previous" =~ ^(ghcr\.io/ipest-info/cc-tunnel:.+|ghcr\.io/(ipest-info|sun168567)/cc-desk-tunnel:.+|cc-tunnel:local)$ ]] \
       && [[ "$(docker image inspect -f '{{.Id}}' "$previous" 2>/dev/null)" != "$(docker image inspect -f '{{.Id}}' "$PROXY_IMAGE")" ]] \
@@ -636,6 +704,45 @@ case "$command" in
       [[ "$MODE" != nginx ]] || say "还需要在 nginx 里转发网页，见 docs/server-web.md。" \
         "nginx must also forward the page; see docs/server-web.md."
     fi
+    ;;
+  network)
+    [[ $# -le 1 ]] || fail "用法：network [auto|docker|CIDR]" "Usage: network [auto|docker|CIDR]"
+    if [[ $# = 1 ]]; then
+      case "$1" in
+        auto | docker) ;;
+        *)
+          valid_range "$1" && ((10#${1#*/} >= 8 && 10#${1#*/} <= 29)) \
+            || fail "网段应为 10.213.240.0/24 这样的格式，掩码在 8 到 29 之间。" \
+              "Give a range such as 10.213.240.0/24, with 8 to 29 bits."
+          ;;
+      esac
+      was_running=''
+      if running; then was_running=1; fi
+      # The containers and their old network go, the data stays.
+      dc down
+      case "$1" in
+        auto)
+          if ! next="$(free_subnet)"; then
+            [[ -z "$was_running" ]] || start_service
+            fail "没有找到空闲的网段，请自己指定一个：network 10.x.x.0/24" \
+              "No free range was found; name one yourself: network 10.x.x.0/24"
+          fi
+          ;;
+        docker) next='' ;;
+        *)
+          next="$1"
+          if ! is_free "$next" "$(used_ranges)"; then
+            [[ -z "$was_running" ]] || start_service
+            fail "这台服务器已经在用 $next 里的地址，没有更换。" "This server already uses addresses in $next; nothing was changed."
+          fi
+          ;;
+      esac
+      save_var SUBNET "$next"
+      SUBNET="$next"
+      [[ -z "$was_running" ]] || start_service
+    fi
+    if [[ -n "${SUBNET:-}" ]]; then say "容器网段：$SUBNET" "Container network: $SUBNET"
+    else say "容器网段由 Docker 选择。" "Docker chooses the container network."; fi
     ;;
   release-token)
     # Read-only access to the releases of a private repository; without an argument the token is removed.
@@ -813,7 +920,7 @@ NOTICE
     say "已还原。还原前的数据另存在 ${safety}，确认无误后可以删除。" \
       "Restored. The data from before is saved in ${safety}; delete it once all is well."
     docker image inspect "$PROXY_IMAGE" >/dev/null 2>&1 || prepare_image
-    dc up -d --no-build; wait_healthy
+    start_service
     summary
     ;;
   certificate|renew)

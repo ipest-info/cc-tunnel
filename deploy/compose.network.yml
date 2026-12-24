@@ -1,0 +1,6 @@
+# Added by manage.sh when the deployment has a range of its own (SUBNET). Docker chooses one otherwise.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SUBNET:?Run manage.sh network}
