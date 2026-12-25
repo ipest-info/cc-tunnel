@@ -52,7 +52,15 @@ test('an account signs in, with its code when asked, and gets a workspace’s to
       200,
       {
         workspaces: [
-          { id: 'alice', name: 'alice', kind: 'hosted', url: 'https://a.example.com', ready: true },
+          {
+            id: 'alice',
+            name: 'alice',
+            kind: 'hosted',
+            url: 'https://a.example.com',
+            ready: true,
+            proxy: { address: 'http://p.example.com:80', ip: '203.0.113.7', country: 'JP' },
+            claude: { loggedIn: true, email: 'a@example.com', plan: 'max', apiKey: false, x: 1 },
+          },
           { id: 'own-1', name: 'home', kind: 'own', url: null, ready: false },
         ],
       },
@@ -72,6 +80,15 @@ test('an account signs in, with its code when asked, and gets a workspace’s to
       [null, false],
     ],
   );
+  assert.deepEqual(workspaces[0].proxy, { address: '203.0.113.7', country: 'JP' });
+  assert.deepEqual(workspaces[0].claude, {
+    loggedIn: true,
+    email: 'a@example.com',
+    plan: 'max',
+    apiKey: false,
+  });
+  // An earlier website says neither.
+  assert.deepEqual([workspaces[1].proxy, workspaces[1].claude], [null, undefined]);
   assert.deepEqual(await account.connect('alice'), {
     url: 'wss://a.example.com/ws',
     token: 'service token',

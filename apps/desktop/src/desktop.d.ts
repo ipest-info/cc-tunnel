@@ -40,6 +40,8 @@ declare global {
       setIdentity?: (
         identity: import('@cc-tunnel/protocol').ServiceIdentity | null,
       ) => Promise<void>;
+      // The Claude account the service works with, kept with the connection for the sign-in window's list.
+      setClaudeAccount?: (account: import('./AccountSignIn.tsx').ClaudeAccount) => Promise<void>;
       chooseProject: () => Promise<string | null>;
       asOnDisk: (path: string) => Promise<string>;
       // Whether each folder is on this computer, in the order given.

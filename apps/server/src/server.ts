@@ -164,6 +164,7 @@ import { ServiceUpdates, serviceVersion } from './updates.ts';
 import { ClaudeVersions } from './claude-versions.ts';
 import { confinedCli } from './confinement.ts';
 import type { UpdateOptions } from './updates.ts';
+import { publishWorkspaceAccount } from './workspace-account.ts';
 import { workspaceUsage } from './workspace-usage.ts';
 import { UsageLog, createUsageReceiver, telemetryEnvironment } from './usage.ts';
 import { WebAccess } from './web-access.ts';
@@ -1335,6 +1336,7 @@ export function createProxyServer(options: ServerOptions) {
         (savedTokenMalformed() ? phrase('service:account.savedTokenMalformed') : undefined),
       ...credentialState(store.directory),
     };
+    if (workspace) publishWorkspaceAccount(store.directory, workspace.id, state);
     if (target) send(target, { type: 'account.state', ...state });
     else broadcast({ type: 'account.state', ...state });
   }
@@ -4207,6 +4209,8 @@ export function createProxyServer(options: ServerOptions) {
       });
       const address = server.address();
       if (!address || typeof address === 'string') throw new Error('No listening address');
+      // The website then knows the account before a client asks for it.
+      if (workspace && options.claude) track(publishAccount().catch(() => {}));
       return `${options.tls ? 'https' : 'http'}://${options.host ?? '127.0.0.1'}:${address.port}`;
     },
     async close() {

@@ -167,6 +167,26 @@ function saveIdentity(base, id, identity) {
   else replace(identityFile(base, id), identity);
 }
 
+// The Claude account the connection's service last worked with, as its window last saw it: the sign-in window shows it
+// for a workspace whose account the website does not know.
+const claudeFile = (base, id) => path.join(directory(base, id), 'claude-account.json');
+// Also checks what the website says, which is not this program's either.
+function claudeAccount(value) {
+  if (!value || typeof value.loggedIn !== 'boolean') return undefined;
+  const text = (item) => typeof item === 'string' && item.length > 0 && item.length <= 254;
+  return {
+    loggedIn: value.loggedIn,
+    ...(text(value.email) ? { email: value.email } : {}),
+    ...(text(value.plan) ? { plan: value.plan } : {}),
+    apiKey: value.apiKey === true,
+  };
+}
+const claudeOf = (base, id) => claudeAccount(readJson(claudeFile(base, id)));
+function saveClaude(base, id, account) {
+  const known = claudeAccount(account);
+  if (known) replace(claudeFile(base, id), known);
+}
+
 // Each process writes its ID into its profile while it runs. An ID the system gave to another program since
 // only makes a connection look open, which costs the user a second try.
 const instanceFile = (folder) => path.join(folder, 'instance.json');
@@ -566,6 +586,8 @@ module.exports = {
   autoLogin,
   busy,
   carrying,
+  claudeAccount,
+  claudeOf,
   cctunConfigDir,
   create,
   directory,
@@ -588,6 +610,7 @@ module.exports = {
   rename,
   role,
   running,
+  saveClaude,
   saveIdentity,
   serviceKey,
   setAutoLogin,

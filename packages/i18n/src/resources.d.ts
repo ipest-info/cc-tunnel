@@ -1161,6 +1161,10 @@ export type Resources = {
       own: '自建';
       hosted: '托管';
       ownHint: '第一次连接要填写一次服务凭据';
+      proxy: '代理：{{proxy}}';
+      claude: 'Claude 账号：{{name}}';
+      claudeUnnamed: 'Claude 账号：已登录';
+      claudeKey: 'Claude 账号：使用 API key';
       stopped: '已停用，请先在网站续费或联系管理员';
       noAddress: '请先在网站「我的服务」填写服务地址';
       none: '这个账号还没有工作空间，请先在网站「选购服务」购买。';
@@ -6487,6 +6491,10 @@ export type Messages = {
   'connection:account.own': Record<string, never>;
   'connection:account.hosted': Record<string, never>;
   'connection:account.ownHint': Record<string, never>;
+  'connection:account.proxy': { proxy: Value };
+  'connection:account.claude': { name: Value };
+  'connection:account.claudeUnnamed': Record<string, never>;
+  'connection:account.claudeKey': Record<string, never>;
   'connection:account.stopped': Record<string, never>;
   'connection:account.noAddress': Record<string, never>;
   'connection:account.none': Record<string, never>;

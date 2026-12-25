@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { LogIn } from 'lucide-react';
-import { useT } from './i18n.ts';
+import { localeOf, useT } from './i18n.ts';
 import type { ConnectionForm } from './LoginPage.tsx';
 import type { Account } from './shared.ts';
 
+export type ClaudeAccount = {
+  loggedIn: boolean;
+  email?: string;
+  plan?: string;
+  // Works with an API key instead of a subscription.
+  apiKey: boolean;
+};
 export type AccountWorkspace = {
   id: string;
   name: string;
@@ -12,6 +19,10 @@ export type AccountWorkspace = {
   kind: 'hosted' | 'own';
   url: string | null;
   ready: boolean;
+  // Where it goes out to the Internet: the proxy's IP address, else its host, and its country (ISO 3166).
+  proxy?: { address: string; country: string | null } | null;
+  // Absent where neither the website nor this computer knows it.
+  claude?: ClaudeAccount;
 };
 const reasons = {
   site: 'connection:account.error.site',
@@ -113,6 +124,18 @@ export default function AccountSignIn({
       });
     });
   }
+  function proxyText({ address, country }: NonNullable<AccountWorkspace['proxy']>) {
+    const place = country && new Intl.DisplayNames(localeOf(t), { type: 'region' }).of(country);
+    return t('connection:account.proxy', {
+      proxy: [address, place].filter(Boolean).join(' · '),
+    });
+  }
+  function claudeText({ loggedIn, email, plan, apiKey }: ClaudeAccount) {
+    if (apiKey) return t('connection:account.claudeKey');
+    if (!loggedIn) return null;
+    const name = [email, plan && plan[0].toUpperCase() + plan.slice(1)].filter(Boolean).join(' · ');
+    return name ? t('connection:account.claude', { name }) : t('connection:account.claudeUnnamed');
+  }
   const idle = !busy && !connecting;
   const messages = (
     <>
@@ -149,6 +172,12 @@ export default function AccountSignIn({
                       ? `${t('connection:account.own')} · ${t('connection:account.ownHint')}`
                       : `${t('connection:account.hosted')} · ${new URL(workspace.url!).host}`}
                 </span>
+                {workspace.proxy && (
+                  <span className="login-account-detail">{proxyText(workspace.proxy)}</span>
+                )}
+                {workspace.claude && (
+                  <span className="login-account-detail">{claudeText(workspace.claude)}</span>
+                )}
               </button>
             </li>
           ))}

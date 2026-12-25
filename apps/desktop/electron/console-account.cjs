@@ -1,3 +1,6 @@
+const net = require('node:net');
+const { claudeAccount } = require('./connections.cjs');
+
 // Signs in to the website (the CCTUN website) with the user's account, for the sign-in window
 // to offer the account's workspaces. The session stays in this process; the password is not kept.
 const TIMEOUT = 20_000;
@@ -14,6 +17,15 @@ function siteOrigin(text) {
   return protocol === 'https:' || local ? origin : null;
 }
 const socketUrl = (address) => `${address.replace(/^http/, 'ws').replace(/\/$/, '')}/ws`;
+
+// The proxy a workspace goes out through. An earlier website says nothing of it.
+function proxyOf(proxy) {
+  if (!proxy) return null;
+  const host = URL.canParse(proxy.address) ? new URL(proxy.address).hostname : '';
+  const address = net.isIP(proxy.ip) ? proxy.ip : host;
+  const country = /^[A-Z]{2}$/.test(proxy.country) ? proxy.country : null;
+  return address || country ? { address, country } : null;
+}
 
 function consoleAccount({ fetch, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
   let session = null;
@@ -68,12 +80,14 @@ function consoleAccount({ fetch, wait = (ms) => new Promise((done) => setTimeout
       session = { origin, token: answer.token };
       return {
         site: origin,
-        workspaces: listed.workspaces.map(({ id, name, kind, url, ready }) => ({
+        workspaces: listed.workspaces.map(({ id, name, kind, url, ready, proxy, claude }) => ({
           id: String(id),
           name: String(name),
           kind: kind === 'own' ? 'own' : 'hosted',
           url: typeof url === 'string' ? socketUrl(url) : null,
           ready: ready === true,
+          proxy: proxyOf(proxy),
+          claude: claudeAccount(claude),
         })),
       };
     },

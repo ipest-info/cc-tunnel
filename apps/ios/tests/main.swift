@@ -59,7 +59,9 @@ precondition(refusal(502, "<html>", true) == "failed")
 let listed = try JSONDecoder().decode(
   [ConsoleWorkspace].self,
   from: Data(
-    #"[{"id":"alice","name":"A","kind":"hosted","url":"https://team.example:18001","ready":true},{"id":"o1","name":"B","kind":"own","url":null,"ready":false}]"#
+    #"[{"id":"alice","name":"A","kind":"hosted","url":"https://team.example:18001","ready":true,"proxy":{"address":"http://p.example:80","ip":"203.0.113.7","country":"JP"},"claude":{"loggedIn":true,"email":"a@example.com","plan":"max","apiKey":false}},{"id":"o1","name":"B","kind":"own","url":null,"ready":false}]"#
       .utf8))
 precondition(!listed[0].own && listed[1].own && listed[1].hint.contains("填写服务地址"))
+precondition(listed[0].proxy?.hint == "代理：203.0.113.7 · 日本" && listed[1].proxy == nil)
+precondition(listed[0].claude?.hint == "Claude 账号：a@example.com · Max")
 print("iOS workspace URLs, origin isolation, pins and Web session cookie checks passed.")

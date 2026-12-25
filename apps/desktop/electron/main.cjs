@@ -1087,7 +1087,18 @@ handle('website:sign-in', async (event, form) => {
     writeComputer({
       website: { site: result.site, account: String(form.account).trim().slice(0, 254) },
     });
-  return result;
+  if (!result.workspaces) return result;
+  // The website does not know the account of a user's own server, nor that of a workspace not upgraded yet.
+  return {
+    ...result,
+    workspaces: result.workspaces.map((workspace) => {
+      const known = workspace.url && connections.find(base, workspace.url);
+      return {
+        ...workspace,
+        claude: workspace.claude ?? (known && connections.claudeOf(base, known.id)),
+      };
+    }),
+  };
 });
 handle('website:connect', (event, id) => {
   fromLauncher(event);
@@ -1533,6 +1544,10 @@ handle('identity:set', (_event, identity) => {
   if (!connectionId) return;
   connections.saveIdentity(base, connectionId, identity ?? null);
   takeShared();
+});
+// The Claude account the service works with, for the sign-in window's list of workspaces.
+handle('claude-account:set', (_event, account) => {
+  if (connectionId) connections.saveClaude(base, connectionId, account);
 });
 handle('app:quit', () => void confirmAndQuit());
 let refreshTray = () => {};

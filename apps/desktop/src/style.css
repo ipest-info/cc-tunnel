@@ -481,7 +481,7 @@ button.chip.danger:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 260px;
+  max-height: max(260px, 100vh - 380px);
   margin: 8px 0 0;
   padding: 0;
   overflow-y: auto;

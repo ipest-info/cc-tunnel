@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('desktop', {
   forgetAccount: (id) => invoke('accounts:forget', id),
   newLoginWindow: () => invoke('login:window'),
   setIdentity: (identity) => invoke('identity:set', identity),
+  setClaudeAccount: (account) => invoke('claude-account:set', account),
   chooseProject: () => invoke('project:choose'),
   asOnDisk: (path) => invoke('project:spelling', path),
   foldersExist: (folders) => invoke('folders:exist', folders),

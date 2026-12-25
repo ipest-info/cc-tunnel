@@ -21,6 +21,8 @@ async function open(page: Page) {
         kind: 'hosted',
         url: 'wss://alice.example.com/ws',
         ready: true,
+        proxy: { address: '203.0.113.7', country: 'JP' },
+        claude: { loggedIn: true, email: 'alice@claude.example', plan: 'max', apiKey: false },
       },
       { id: 'paused', name: 'paused', kind: 'hosted', url: 'wss://p.example.com/ws', ready: false },
       { id: 'own-1', name: '家里的服务器', kind: 'own', url: 'wss://home.test/ws', ready: true },
@@ -91,6 +93,9 @@ test('the account signs in and connects to the workspace that is chosen', async 
   await signIn('right-password');
   await page.getByLabel('二次验证动态码').fill('123456');
   await button('登录').click();
+  await expect(button(/^alice/)).toContainText('代理：203.0.113.7 · 日本');
+  await expect(button(/^alice/)).toContainText('Claude 账号：alice@claude.example · Max');
+  await expect(button(/^paused/)).not.toContainText(/代理|Claude/);
   await expect(button(/^paused/)).toBeDisabled();
   await expect(button(/^新服务器/)).toBeDisabled();
   await expect(button(/^新服务器/)).toContainText('填写服务地址');
