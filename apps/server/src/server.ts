@@ -31,6 +31,7 @@ import {
   MAX_FRAME_BYTES,
   pathKey,
   platformOf,
+  FOUR_PART_PROTOCOL,
   PROTOCOL_VERSION,
   runWorking,
   TUNNEL_CLOSE,
@@ -2999,12 +3000,16 @@ export function createProxyServer(options: ServerOptions) {
         type: 'connection.error',
         code: 'version_mismatch',
         ...said(phrase('service:connection.versionMismatch', { version })),
-        service: version,
         protocol: PROTOCOL_VERSION,
-        client: held,
-        ...(held?.version !== version && updates?.preparing
-          ? { preparing: updates.preparing }
-          : {}),
+        ...(auth.data.protocolVersion < FOUR_PART_PROTOCOL
+          ? {}
+          : {
+              service: version,
+              client: held,
+              ...(held?.version !== version && updates?.preparing
+                ? { preparing: updates.preparing }
+                : {}),
+            }),
       });
       peer.socket.close(4002, 'Version mismatch');
       return false;

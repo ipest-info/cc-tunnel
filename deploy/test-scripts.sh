@@ -154,6 +154,15 @@ release 1.2.0
 deployment 1.2.3 old:1
 manage upgrade > /dev/null
 grep -q '"version": "1.2.3"' "$DEPLOYED/apps/desktop/package.json"
+# Four parts: the last one counts, and our 0.3.35 came before 0.3.33.1.
+for step in '0.3.33.1 0.3.33.2 0.3.33.2' '0.3.33.10 0.3.33.9 0.3.33.10' '0.3.35 0.3.33.1 0.3.33.1' '0.3.33.1 0.3.34.1 0.3.34.1'; do
+  read -r here offered expected <<< "$step"
+  rm -f "$MOCK_RELEASE"/*
+  release "$offered"
+  deployment "$here" old:1
+  manage upgrade > /dev/null
+  test "$(image)" = "ghcr.io/ipest-info/cc-tunnel:$expected"
+done
 rm -f "$MOCK_RELEASE"/*
 deployment 1.2.3 old:1
 manage upgrade > /dev/null

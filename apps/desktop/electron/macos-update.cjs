@@ -118,7 +118,7 @@ async function prepareMacUpdate({
     process.platform !== 'darwin' ||
     !/^(arm64|x64)$/.test(arch) ||
     typeof expectedVersion !== 'string' ||
-    !/^\d+\.\d+\.\d+$/.test(expectedVersion)
+    !/^\d+\.\d+\.\d+(\.\d+)?$/.test(expectedVersion)
   )
     throw invalid();
   if (
@@ -328,7 +328,7 @@ function macInstaller({ app, dialog, profile, otherConnections, programArguments
     releaseOptions(version) {
       if (
         typeof version !== 'string' ||
-        !/^\d+\.\d+\.\d+$/.test(version) ||
+        !/^\d+\.\d+\.\d+(\.\d+)?$/.test(version) ||
         version.localeCompare(app.getVersion(), undefined, { numeric: true }) <= 0
       )
         throw failure('desktop:download.badVersion');

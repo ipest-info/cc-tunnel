@@ -13,7 +13,9 @@ import {
   MAX_FRAME_BYTES,
   MAX_MCP_ERROR_LENGTH,
   MAX_MCP_SERVERS,
+  compareVersions,
   PROTOCOL_HISTORY,
+  RELEASE_VERSION,
   PROTOCOL_VERSION,
   TUNNEL_TARGETS,
   authSchema,
@@ -104,6 +106,16 @@ test('protocol validates UTF-8 text, IDs and bounded input', () => {
 
 test('the protocol history ends with the current version', () => {
   assert.equal(Object.values(PROTOCOL_HISTORY).at(-1), PROTOCOL_VERSION);
+});
+test('releases of ours sort by the upstream release they are built on, then by their own number', () => {
+  const ordered = ['0.3.31', '0.3.34', '0.3.35', '0.3.33', '0.3.33.1', '0.3.33.2', '0.3.33.10'];
+  // 0.3.34 and 0.3.35 were ours, built before upstream's 0.3.33 was merged.
+  assert.deepEqual([...ordered].reverse().sort(compareVersions), ordered);
+  assert.ok(compareVersions('0.3.34.1', '0.3.33.10') > 0);
+  assert.equal(compareVersions('0.3.33.1', '0.3.33.1'), 0);
+  for (const version of ['0.3.33', '0.3.33.1']) assert.match(version, RELEASE_VERSION);
+  for (const version of ['0.3', '0.3.33.', '0.3.33.1.2', '0.3.33-1'])
+    assert.doesNotMatch(version, RELEASE_VERSION);
 });
 test('authentication version and event ordering are explicit', () => {
   const auth = {

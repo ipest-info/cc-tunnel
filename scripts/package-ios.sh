@@ -5,10 +5,14 @@ cd "$(dirname "$0")/.."
 root=$PWD
 [[ $(uname -s) == Darwin ]] || { echo 'iOS packaging requires macOS and Xcode.' >&2; exit 1; }
 export CLIENT_VERSION=$(node -p "require('./apps/desktop/package.json').version")
-[[ $CLIENT_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ $CLIENT_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
 version=$CLIENT_VERSION
+# Apple takes three numbers for the version of an app: the fourth of ours leads the build number.
+IFS=. read -r major minor patch ours <<< "$version"
+export CLIENT_VERSION="$major.$minor.$patch"
 build=${GITHUB_RUN_NUMBER:-1}
 [[ $build =~ ^[1-9][0-9]*$ ]]
+build="${ours:-0}.$build"
 out="$root/artifacts/ios"
 mkdir -p "$out"
 work=$(mktemp -d "$out/build.XXXXXXXX")
@@ -36,7 +40,7 @@ xcodebuild -quiet -project apps/ios/CCTUN.xcodeproj -scheme CCTUN \
 app="$root/apps/ios/build/Build/Products/Release-iphoneos/CCTUN.app"
 plist="$app/Info.plist"
 check() { [[ $(/usr/libexec/PlistBuddy -c "Print :$1" "$plist") == "$2" ]] || { echo "Unexpected $1" >&2; exit 1; }; }
-check CFBundleShortVersionString "$version"
+check CFBundleShortVersionString "$CLIENT_VERSION"
 check CFBundleVersion "$build"
 check CFBundleIdentifier info.ipest.cctunnel
 check CFBundleSupportedPlatforms:0 iPhoneOS

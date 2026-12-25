@@ -292,6 +292,13 @@ test('requires authentication, rejects wrong token/version/origin and accepts he
     assert.equal(message.service, code === 'unauthorized' ? undefined : serviceVersion());
     assert.equal(message.protocol, code === 'unauthorized' ? undefined : PROTOCOL_VERSION);
   }
+  // A client from before versions had four parts could not read one in a field; the sentence it shows names it.
+  const early = new Client(f.url);
+  f.clients.push(early);
+  const refusal = await early.open(token, 37);
+  assert.ok(refusal.type === 'connection.error' && refusal.code === 'version_mismatch');
+  assert.equal(refusal.service, undefined);
+  assert.ok(refusal.message.includes(serviceVersion()));
   const denied = new Client(f.url, 'https://untrusted.example');
   f.clients.push(denied);
   await assert.rejects(denied.open(), /403/);

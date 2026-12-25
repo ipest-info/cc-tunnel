@@ -58,8 +58,29 @@ export const PROTOCOL_HISTORY: Readonly<Record<string, number>> = {
   '0.3.29': 35,
   '0.3.30': 36,
   '0.3.31': 37,
-  '0.3.36': 38,
+  '0.3.32': 38,
 };
+// A release carries the number of the upstream release it is built on, and a fourth one counting ours on it: 0.3.33.1
+// is the first on upstream's 0.3.33. Those before 0.3.33.1 had three.
+export const RELEASE_VERSION = /^\d+\.\d+\.\d+(\.\d+)?$/;
+// Two of those ran ahead of upstream: they came after 0.3.31, and before 0.3.33.1. deploy/ has the same rule in shell.
+const EARLY_RELEASES: Readonly<Record<string, string>> = {
+  '0.3.34': '0.3.31.1',
+  '0.3.35': '0.3.31.2',
+};
+// Below zero where release `a` is older than `b`, above where it is newer; a part left out counts as 0.
+export function compareVersions(a: string, b: string) {
+  const [left, right] = [a, b].map((version) =>
+    (EARLY_RELEASES[version] ?? version).split('.').map(Number),
+  );
+  for (let index = 0; index < 4; index++) {
+    const difference = (left[index] || 0) - (right[index] || 0);
+    if (difference) return difference;
+  }
+  return 0;
+}
+// Clients of an earlier protocol take a refusal whose version has four parts for a broken message.
+export const FOUR_PART_PROTOCOL = 38;
 export const MAX_FRAME_BYTES = 256 * 1024;
 // The longest chat or terminal message in characters; keeps every control frame within MAX_FRAME_BYTES.
 export const MESSAGE_LIMIT = 16_000;
@@ -752,7 +773,8 @@ export const historyPageSchema = snapshotSchema.extend({
 });
 export type HistoryPage = z.infer<typeof historyPageSchema>;
 
-const versionSchema = z.string().regex(/^\d+\.\d+\.\d+$/);
+const versionSchema = z.string().regex(RELEASE_VERSION);
+const claudeVersionSchema = z.string().regex(/^\d+\.\d+\.\d+$/);
 const installerSchema = z.object({
   version: versionSchema,
   size: z.number().int().positive(),
@@ -778,12 +800,12 @@ export type ClaudeUses = z.infer<typeof claudeUsesSchema>;
 // why in `detail`.
 export const claudeVersionsSchema = z.object({
   available: z.boolean(),
-  bundled: versionSchema.optional(),
-  custom: versionSchema.optional(),
-  latest: versionSchema.optional(),
+  bundled: claudeVersionSchema.optional(),
+  custom: claudeVersionSchema.optional(),
+  latest: claudeVersionSchema.optional(),
   uses: claudeUsesSchema,
   state: z.enum(['idle', 'checking', 'installing', 'failed']),
-  target: versionSchema.optional(),
+  target: claudeVersionSchema.optional(),
   detail: wordsSchema.optional(),
 });
 export type ClaudeVersions = z.infer<typeof claudeVersionsSchema>;
@@ -983,7 +1005,7 @@ export const commandSchema = z.discriminatedUnion('type', [
     .object({
       type: z.literal('claude.versions.install'),
       ...request,
-      version: z.union([versionSchema, z.literal('latest')]),
+      version: z.union([claudeVersionSchema, z.literal('latest')]),
     })
     .strict(),
   z.object({ type: z.literal('claude.versions.remove'), ...request }).strict(),
