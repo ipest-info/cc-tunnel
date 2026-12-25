@@ -7,6 +7,8 @@ import { build as electronBuild, Platform, Arch } from 'electron-builder';
 import {
   cctunResource,
   checkCctun,
+  checkInstallers,
+  packageVersion,
   posixService,
   stageCctun,
   stageDesktop,
@@ -57,6 +59,7 @@ const results = await electronBuild({
   config: {
     appId: 'io.github.cctunnel.desktop',
     productName: 'CC Tunnel',
+    ...packageVersion(version),
     electronVersion: electron.version,
     // The Electron installed here is of this machine's architecture; the other one is downloaded.
     ...(useInstalledElectron ? { electronDist } : {}),
@@ -104,6 +107,14 @@ const results = await electronBuild({
     dmg: { sign: false },
   },
 });
+checkInstallers(results, version);
+// An update is refused when the bundle does not say the version it was offered as (electron/macos-update.cjs).
+const said = execFileSync(
+  '/usr/libexec/PlistBuddy',
+  ['-c', 'Print :CFBundleShortVersionString', join(bundle, 'Contents/Info.plist')],
+  { encoding: 'utf8' },
+).trim();
+if (said !== version) throw new Error(`The bundle says ${said}, not ${version}.`);
 execFileSync('codesign', ['--verify', '--deep', '--strict', bundle], { stdio: 'inherit' });
 // A package of this machine's architecture is started, offline, before it counts as built, and so is its cctun.
 if (architecture === process.arch)

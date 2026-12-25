@@ -7,6 +7,8 @@ import { build as electronBuild, Platform, Arch } from 'electron-builder';
 import {
   cctunResource,
   checkCctun,
+  checkInstallers,
+  packageVersion,
   posixService,
   stageCctun,
   stageDesktop,
@@ -40,6 +42,7 @@ const results = await electronBuild({
   config: {
     appId: 'io.github.cctunnel.desktop',
     productName: 'CC Tunnel',
+    ...packageVersion(version),
     electronVersion: electron.version,
     electronDist: join(root, 'node_modules/electron/dist'),
     directories: { app, output },
@@ -76,6 +79,7 @@ const results = await electronBuild({
     },
   },
 });
+checkInstallers(results, version);
 // The cctun it carries runs.
 checkCctun(join(output, 'linux-unpacked/resources/cctun/bin/cctun'), version);
 // Started offline before it counts as built, where there is a screen to start it on. What is started is the

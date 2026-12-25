@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { guideFiles } from '../docs/client-guides/guide-files.mjs';
 import { build as viteBuild } from 'vite';
+import { releaseFiles } from './release-manifest.mjs';
 
 // A package the program loads by name while it runs, copied with what it depends on. Compiled add-ons are
 // left out: they are optional speed-ups built for the Node of the machine that installed them, not for the
@@ -222,6 +223,15 @@ function gitBash() {
   ].find((path) => existsSync(path));
 }
 
+// electron-builder reads a version of four parts as one of three with a preview after it (0.3.33.1 as 0.3.3-3.1), so
+// it is told ours again once it has read the manifest.
+export const packageVersion = (version) => ({ extraMetadata: { version } });
+// The installers built are named as the release expects them, or the version went into them otherwise.
+export function checkInstallers(paths, version) {
+  for (const name of paths.map((path) => basename(path)))
+    if (/\.(exe|deb|dmg)$/.test(name) && !releaseFiles(version).includes(name))
+      throw new Error(`${name} is not the name of an installer of ${version}.`);
+}
 // The check of a packaged cctun: it starts, says its version, and fails a sign-in to nowhere with a message instead
 // of an error of its own; that loads the bundled connection. Its separately loaded POSIX SSH worker must
 // also load, even when no connection has yet asked it to start. On Windows it is started from Git Bash too,

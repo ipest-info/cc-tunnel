@@ -5,7 +5,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { build as electronBuild, Platform, Arch } from 'electron-builder';
-import { cctunResource, checkCctun, stageCctun, stageDesktop } from './package-desktop.mjs';
+import {
+  cctunResource,
+  checkCctun,
+  checkInstallers,
+  packageVersion,
+  stageCctun,
+  stageDesktop,
+} from './package-desktop.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const app = join(root, '.local/windows-package/app');
@@ -53,6 +60,7 @@ const results = await electronBuild({
   config: {
     appId: 'io.github.cctunnel.desktop',
     productName,
+    ...packageVersion(version),
     electronVersion: electron.version,
     // The file version Windows shows takes its fourth number from here.
     buildVersion: version,
@@ -91,6 +99,7 @@ const results = await electronBuild({
     },
   },
 });
+checkInstallers(results, version);
 // The cctun it carries runs.
 checkCctun(join(output, 'win-unpacked/resources/cctun/cctun.cmd'), version);
 // Exercise the actual packaged main process and preload before a release can upload this installer.
