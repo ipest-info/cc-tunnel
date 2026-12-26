@@ -1,17 +1,30 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { LogIn } from 'lucide-react';
-import { useT } from './i18n.ts';
+import { localeOf, useT } from './i18n.ts';
 import type { ConnectionForm } from './LoginPage.tsx';
 import type { Account } from './shared.ts';
 
+export type ClaudeAccount = {
+  loggedIn: boolean;
+  email?: string;
+  plan?: string;
+  // Works with an API key instead of a subscription.
+  apiKey: boolean;
+};
 export type AccountWorkspace = {
   id: string;
   name: string;
-  // One the platform runs, or a server of the user's own, whose credential the platform does not have.
+  // One the platform runs, or a server of the user's own.
   kind: 'hosted' | 'own';
   url: string | null;
   ready: boolean;
+  // Of a server of their own: whether the user keeps its credential on the website.
+  stored?: boolean;
+  // Where it goes out to the Internet: the proxy's IP address, else its host, and its country (ISO 3166).
+  proxy?: { address: string; country: string | null } | null;
+  // Absent where neither the website nor this computer knows it.
+  claude?: ClaudeAccount;
 };
 const reasons = {
   site: 'connection:account.error.site',
@@ -97,21 +110,33 @@ export default function AccountSignIn({
     });
   }
   function choose(workspace: AccountWorkspace) {
-    if (workspace.kind === 'own') return own(workspace.url!);
+    if (workspace.kind === 'own' && !workspace.stored) return own(workspace.url!);
     void run(async () => {
-      const { error: refused, url, token } = await website.connect(workspace.id);
+      const { error: refused, url, token, fingerprint = '' } = await website.connect(workspace.id);
       if (refused === 'expired') setWorkspaces(null);
       if (refused || !url || !token) return fail(refused ?? 'failed');
       connect({
         id: undefined,
         url,
         token,
-        fingerprint: '',
+        fingerprint,
         mode: 'remote',
         remember,
         autoLogin: false,
       });
     });
+  }
+  function proxyText({ address, country }: NonNullable<AccountWorkspace['proxy']>) {
+    const place = country && new Intl.DisplayNames(localeOf(t), { type: 'region' }).of(country);
+    return t('connection:account.proxy', {
+      proxy: [address, place].filter(Boolean).join(' · '),
+    });
+  }
+  function claudeText({ loggedIn, email, plan, apiKey }: ClaudeAccount) {
+    if (apiKey) return t('connection:account.claudeKey');
+    if (!loggedIn) return null;
+    const name = [email, plan && plan[0].toUpperCase() + plan.slice(1)].filter(Boolean).join(' · ');
+    return name ? t('connection:account.claude', { name }) : t('connection:account.claudeUnnamed');
   }
   const idle = !busy && !connecting;
   const messages = (
@@ -145,10 +170,16 @@ export default function AccountSignIn({
                     ? workspace.url
                       ? t('connection:account.stopped')
                       : t('connection:account.noAddress')
-                    : workspace.kind === 'own'
+                    : workspace.kind === 'own' && !workspace.stored
                       ? `${t('connection:account.own')} · ${t('connection:account.ownHint')}`
-                      : `${t('connection:account.hosted')} · ${new URL(workspace.url!).host}`}
+                      : `${t(workspace.kind === 'own' ? 'connection:account.own' : 'connection:account.hosted')} · ${new URL(workspace.url!).host}`}
                 </span>
+                {workspace.proxy && (
+                  <span className="login-account-detail">{proxyText(workspace.proxy)}</span>
+                )}
+                {workspace.claude && (
+                  <span className="login-account-detail">{claudeText(workspace.claude)}</span>
+                )}
               </button>
             </li>
           ))}

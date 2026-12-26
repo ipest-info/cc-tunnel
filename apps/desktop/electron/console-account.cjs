@@ -1,3 +1,6 @@
+const net = require('node:net');
+const { claudeAccount } = require('./connections.cjs');
+
 // Signs in to the website (the CCTUN website) with the user's account, for the sign-in window
 // to offer the account's workspaces. The session stays in this process; the password is not kept.
 const TIMEOUT = 20_000;
@@ -14,6 +17,15 @@ function siteOrigin(text) {
   return protocol === 'https:' || local ? origin : null;
 }
 const socketUrl = (address) => `${address.replace(/^http/, 'ws').replace(/\/$/, '')}/ws`;
+
+// The proxy a workspace goes out through. An earlier website says nothing of it.
+function proxyOf(proxy) {
+  if (!proxy) return null;
+  const host = URL.canParse(proxy.address) ? new URL(proxy.address).hostname : '';
+  const address = net.isIP(proxy.ip) ? proxy.ip : host;
+  const country = /^[A-Z]{2}$/.test(proxy.country) ? proxy.country : null;
+  return address || country ? { address, country } : null;
+}
 
 function consoleAccount({ fetch, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
   let session = null;
@@ -68,19 +80,24 @@ function consoleAccount({ fetch, wait = (ms) => new Promise((done) => setTimeout
       session = { origin, token: answer.token };
       return {
         site: origin,
-        workspaces: listed.workspaces.map(({ id, name, kind, url, ready }) => ({
-          id: String(id),
-          name: String(name),
-          kind: kind === 'own' ? 'own' : 'hosted',
-          url: typeof url === 'string' ? socketUrl(url) : null,
-          ready: ready === true,
-        })),
+        workspaces: listed.workspaces.map(
+          ({ id, name, kind, url, ready, stored, proxy, claude }) => ({
+            id: String(id),
+            name: String(name),
+            kind: kind === 'own' ? 'own' : 'hosted',
+            url: typeof url === 'string' ? socketUrl(url) : null,
+            ready: ready === true,
+            stored: stored === true,
+            proxy: proxyOf(proxy),
+            claude: claudeAccount(claude),
+          }),
+        ),
       };
     },
     async connect(id) {
       if (!session) return { error: 'expired' };
       const { origin, token } = session;
-      if (!/^[a-z][a-z0-9-]{0,62}$/.test(String(id))) return { error: 'failed' };
+      if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(String(id))) return { error: 'failed' };
       // The console works on one thing at a time, such as opening another workspace.
       for (let waited = 0; ; waited += 2000) {
         const answer = await call(origin, `/connect/${id}`, { token });
@@ -95,7 +112,12 @@ function consoleAccount({ fetch, wait = (ms) => new Promise((done) => setTimeout
         if (answer.error) return { error: answer.error };
         if (typeof answer.url !== 'string' || typeof answer.token !== 'string')
           return { error: 'failed' };
-        return { url: socketUrl(answer.url), token: answer.token };
+        return {
+          url: socketUrl(answer.url),
+          token: answer.token,
+          // Of a user's own server with a certificate it signed itself.
+          fingerprint: typeof answer.fingerprint === 'string' ? answer.fingerprint : '',
+        };
       }
     },
   };

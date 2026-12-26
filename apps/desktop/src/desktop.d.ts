@@ -40,6 +40,8 @@ declare global {
       setIdentity?: (
         identity: import('@cc-tunnel/protocol').ServiceIdentity | null,
       ) => Promise<void>;
+      // The Claude account the service works with, kept with the connection for the sign-in window's list.
+      setClaudeAccount?: (account: import('./AccountSignIn.tsx').ClaudeAccount) => Promise<void>;
       chooseProject: () => Promise<string | null>;
       asOnDisk: (path: string) => Promise<string>;
       // Whether each folder is on this computer, in the order given.
@@ -180,7 +182,9 @@ declare global {
           site?: string;
           workspaces?: import('./AccountSignIn.tsx').AccountWorkspace[];
         }>;
-        connect: (id: string) => Promise<{ error?: string; url?: string; token?: string }>;
+        connect: (
+          id: string,
+        ) => Promise<{ error?: string; url?: string; token?: string; fingerprint?: string }>;
       };
       // Signs in to the service: its connection's window connects in the background, reported through
       // `onSignIn`, and is shown once connected. `shown`: the service's window was open already and is shown.

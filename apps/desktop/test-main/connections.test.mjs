@@ -94,6 +94,14 @@ test('a connection keeps what its service calls itself, and goes by that name wh
   assert.equal(connections.identityOf(base, id), undefined);
   connections.saveIdentity(base, id, null);
   assert.equal(existsSync(join(connections.directory(base, id), 'identity.json')), false);
+
+  // The Claude account it worked with last stays with it too.
+  assert.equal(connections.claudeOf(base, id), undefined);
+  const claude = { loggedIn: true, email: 'a@example.com', plan: 'max', apiKey: false };
+  connections.saveClaude(base, id, { ...claude, other: 'x' });
+  assert.deepEqual(connections.claudeOf(base, id), claude);
+  connections.saveClaude(base, id, { loggedIn: false });
+  assert.deepEqual(connections.claudeOf(base, id), { loggedIn: false, apiKey: false });
 });
 
 test('the services signed in to, the latest first, and the one that signs in by itself', (context) => {

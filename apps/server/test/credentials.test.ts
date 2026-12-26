@@ -232,6 +232,11 @@ test(
     const restored = await service.ask({ type: 'account.status' });
     assert.ok(restored.state?.type === 'account.state');
     assert.equal(restored.state.use, 'api-key');
+    // What the website shows the workspace's user, without the key.
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(dir, 'data', 'workspace-account.json'), 'utf8')),
+      { id: 'alice', loggedIn: false, apiKey: true },
+    );
 
     const back = await service.ask({ type: 'account.use', use: 'subscription' });
     assert.ok(back.state?.type === 'account.state');

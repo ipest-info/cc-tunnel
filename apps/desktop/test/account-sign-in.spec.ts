@@ -21,9 +21,19 @@ async function open(page: Page) {
         kind: 'hosted',
         url: 'wss://alice.example.com/ws',
         ready: true,
+        proxy: { address: '203.0.113.7', country: 'JP' },
+        claude: { loggedIn: true, email: 'alice@claude.example', plan: 'max', apiKey: false },
       },
       { id: 'paused', name: 'paused', kind: 'hosted', url: 'wss://p.example.com/ws', ready: false },
       { id: 'own-1', name: '家里的服务器', kind: 'own', url: 'wss://home.test/ws', ready: true },
+      {
+        id: 'own-3',
+        name: '云服务器',
+        kind: 'own',
+        url: 'wss://cloud.test:8787/ws',
+        ready: true,
+        stored: true,
+      },
       { id: 'own-2', name: '新服务器', kind: 'own', url: null, ready: false },
     ];
     Object.assign(window, {
@@ -64,6 +74,8 @@ async function open(page: Page) {
           },
           connect: async (id: string) => {
             calls.push(['connect', id]);
+            if (id === 'own-3')
+              return { url: 'wss://cloud.test:8787/ws', token: 'own-token', fingerprint: 'AB:CD' };
             return ++connects === 1
               ? { error: 'expired' }
               : { url: 'wss://alice.example.com/ws', token: 'test-only-token-with-enough-length' };
@@ -91,6 +103,9 @@ test('the account signs in and connects to the workspace that is chosen', async 
   await signIn('right-password');
   await page.getByLabel('二次验证动态码').fill('123456');
   await button('登录').click();
+  await expect(button(/^alice/)).toContainText('代理：203.0.113.7 · 日本');
+  await expect(button(/^alice/)).toContainText('Claude 账号：alice@claude.example · Max');
+  await expect(button(/^paused/)).not.toContainText(/代理|Claude/);
   await expect(button(/^paused/)).toBeDisabled();
   await expect(button(/^新服务器/)).toBeDisabled();
   await expect(button(/^新服务器/)).toContainText('填写服务地址');
@@ -131,4 +146,22 @@ test('a server of the user’s own asks for its token, with its address filled i
   await expect(page.getByLabel('服务凭据')).toHaveValue('');
   await page.getByRole('button', { name: '用账号登录', exact: true }).click();
   await expect(page.getByLabel('网站地址')).toHaveValue('cctun.example.com');
+});
+
+test('a server whose token the user keeps on the website connects at once', async ({ page }) => {
+  await open(page);
+  await page.getByLabel('登录密码').fill('right-password');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.getByLabel('二次验证动态码').fill('123456');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  const server = page.getByRole('button', { name: /^云服务器/ });
+  await expect(server).toContainText('自建 · cloud.test:8787');
+  await server.click();
+  await expect
+    .poll(() => page.evaluate(() => window.accountTest.find(([name]) => name === 'start')?.[1]))
+    .toMatchObject({
+      url: 'wss://cloud.test:8787/ws',
+      token: 'own-token',
+      fingerprint: 'AB:CD',
+    });
 });

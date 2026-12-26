@@ -188,9 +188,14 @@ struct ContentView: View {
             Text(workspace.name)
               .font(.headline)
               .foregroundColor(.white)
-            Text(workspace.hint)
-              .font(.caption)
-              .foregroundColor(.white.opacity(0.65))
+            ForEach(
+              [workspace.hint, workspace.proxy?.hint, workspace.claude?.hint].compactMap { $0 },
+              id: \.self
+            ) { line in
+              Text(line)
+                .font(.caption)
+                .foregroundColor(.white.opacity(0.65))
+            }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(14)

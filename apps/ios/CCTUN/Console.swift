@@ -8,11 +8,44 @@ struct ConsoleWorkspace: Decodable, Equatable, Identifiable {
   let kind: String
   let url: String?
   let ready: Bool
-  // A server of the user's own: the platform does not have its credential.
+  // The user keeps the credential of their own server on the website.
+  let stored: Bool?
+  // The website of an earlier version says neither, and it does not know the account of a user's own server.
+  let proxy: ConsoleProxy?
+  let claude: ConsoleClaude?
+  // A server of the user's own.
   var own: Bool { kind == "own" }
   var hint: String {
     if !ready { return url == nil ? "请先在网站「我的服务」填写服务地址" : "已停用，请先在网站续费或联系管理员" }
-    return own ? "自建 · 第一次连接要填写一次服务凭据" : "托管 · \(url ?? "")"
+    if own { return stored == true ? "自建 · \(url ?? "")" : "自建 · 第一次连接要填写一次服务凭据" }
+    return "托管 · \(url ?? "")"
+  }
+}
+
+// The proxy a workspace goes out through.
+struct ConsoleProxy: Decodable, Equatable {
+  let address: String?
+  let ip: String?
+  let country: String?
+  var hint: String? {
+    let place = country.map { Locale(identifier: "zh-Hans").localizedString(forRegionCode: $0) ?? $0 }
+    let host = ip ?? address.flatMap { URLComponents(string: $0)?.host }
+    let parts = [host, place].compactMap { $0 }
+    return parts.isEmpty ? nil : "代理：" + parts.joined(separator: " · ")
+  }
+}
+
+// The Claude account a workspace works with.
+struct ConsoleClaude: Decodable, Equatable {
+  let loggedIn: Bool
+  let email: String?
+  let plan: String?
+  let apiKey: Bool?
+  var hint: String? {
+    if apiKey == true { return "Claude 账号：使用 API key" }
+    if !loggedIn { return nil }
+    let parts = [email, plan?.capitalized].compactMap { $0 }
+    return "Claude 账号：" + (parts.isEmpty ? "已登录" : parts.joined(separator: " · "))
   }
 }
 
@@ -41,6 +74,8 @@ struct ConsoleLogin: Decodable {
 struct ConsoleConnection: Decodable {
   let url: String
   let token: String
+  // Of a server with a certificate it signed itself.
+  let fingerprint: String?
 }
 private struct ConsoleEntry: Decodable { let console: Bool }
 private struct ConsoleList: Decodable { let workspaces: [ConsoleWorkspace] }

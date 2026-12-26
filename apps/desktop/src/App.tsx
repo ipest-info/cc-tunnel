@@ -361,6 +361,18 @@ export function App({
     if (state.status === 'connected')
       void window.desktop?.setIdentity?.(state.identity).catch(() => {});
   }, [state.identity, state.status]);
+  const { loggedIn, email, subscriptionType, use } = state.account ?? {};
+  useEffect(() => {
+    if (state.status === 'connected' && loggedIn !== undefined)
+      void window.desktop
+        ?.setClaudeAccount?.({
+          loggedIn,
+          email,
+          plan: subscriptionType,
+          apiKey: use === 'api-key',
+        })
+        .catch(() => {});
+  }, [state.status, loggedIn, email, subscriptionType, use]);
   const selected = state.sessions.find((session) => session.id === state.selectedId);
   const agents = useAgents(client, selected, (id) => show(id));
   // What is listed and managed here is what is on this computer. Sessions on the user's other computers are

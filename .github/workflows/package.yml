@@ -12,6 +12,11 @@ on:
       release:
         description: Tag of a draft release to attach the files to. Left empty, they stay with the run.
         default: ''
+      mac:
+        description: Where the package for Apple silicon is built. GitHub's own machines are often all taken.
+        type: choice
+        options: [self-hosted, macos-15]
+        default: self-hosted
   pull_request:
     paths:
       - .github/workflows/package.yml
@@ -104,24 +109,29 @@ jobs:
           retention-days: 3
   # One package for each kind of Mac, each built and started on a machine of its own kind. The picture is of
   # the window as the system draws it there.
+  # The maintainer's own Mac takes part only in runs that a maintainer has started. This repository is public, and a
+  # pull request runs whatever code it brings, so those stay on GitHub's machines. On that Mac nothing of its user is
+  # touched or published: no picture of the screen, no caches, no installation outside the job's folders.
   macos:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-15, arch: arm64 }
+          - runner: ${{ github.event_name == 'workflow_dispatch' && inputs.mac == 'self-hosted' && 'self-hosted' || 'macos-15' }}
+            arch: arm64
           - { runner: macos-15-intel, arch: x64 }
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner == 'self-hosted' && fromJSON('["self-hosted", "macOS", "ARM64"]') || matrix.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ matrix.runner != 'self-hosted' && 'npm' || '' }}
       # Electron and the packaging tools, kept from one run to the next: they are fetched from release pages
       # that now and then time out, and change only with the versions the lock file names.
       - uses: actions/cache@v6
+        if: matrix.runner != 'self-hosted'
         with:
           path: |
             ~/AppData/Local/electron/Cache
@@ -138,9 +148,10 @@ jobs:
       - run: npm run package:macos -- --${{ matrix.arch }} || (sleep 60 && npm run package:macos -- --${{ matrix.arch }})
         shell: bash
         env:
-          SMOKE_SCREENSHOT: artifacts/macos/window-${{ matrix.arch }}.png
+          SMOKE_SCREENSHOT: ${{ matrix.runner != 'self-hosted' && format('artifacts/macos/window-{0}.png', matrix.arch) || '' }}
       # Started again from the Applications folder, where a user keeps it: there the cctun it carries becomes the user's.
-      - run: |
+      - if: matrix.runner != 'self-hosted'
+        run: |
           app=(artifacts/macos/mac*/"CC Tunnel.app")
           ditto "${app[0]}" "/Applications/CC Tunnel.app"
           node scripts/smoke-posix-package.mjs "/Applications/CC Tunnel.app"
@@ -153,7 +164,13 @@ jobs:
             artifacts/macos/*.zip
           if-no-files-found: error
           retention-days: 3
-      - run: npm run package:cli && tar -xzf artifacts/cli/*.tar.gz -C "$RUNNER_TEMP" && "$RUNNER_TEMP/cctun/install.sh" && ~/.local/bin/cctun --version
+      - run: |
+          npm run package:cli
+          tar -xzf artifacts/cli/*.tar.gz -C "$RUNNER_TEMP"
+          export HOME="$RUNNER_TEMP/home"
+          mkdir -p "$HOME"
+          "$RUNNER_TEMP/cctun/install.sh"
+          "$HOME/.local/bin/cctun" --version
         shell: bash
       - uses: actions/upload-artifact@v7
         with:
@@ -163,6 +180,7 @@ jobs:
           retention-days: 3
       # By itself, so that it can be looked at without fetching the package.
       - uses: actions/upload-artifact@v7
+        if: matrix.runner != 'self-hosted'
         with:
           name: macos-${{ matrix.arch }}-window
           path: artifacts/macos/*.png
