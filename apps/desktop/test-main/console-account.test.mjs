@@ -69,6 +69,10 @@ test('an account signs in, with its code when asked, and gets a workspace’s to
       busy-- > 0
         ? [409, { error: 'busy' }]
         : [200, { url: 'https://a.example.com', token: 'service token' }],
+    '/connect/0f1e2d': [
+      200,
+      { url: 'https://own.example.com:8787', token: 'own token', fingerprint: 'AB:CD' },
+    ],
   });
   assert.deepEqual(await account.connect('alice'), { error: 'expired' });
   assert.deepEqual(await account.signIn(form), { otpRequired: true });
@@ -92,8 +96,15 @@ test('an account signs in, with its code when asked, and gets a workspace’s to
   assert.deepEqual(await account.connect('alice'), {
     url: 'wss://a.example.com/ws',
     token: 'service token',
+    fingerprint: '',
   });
   assert.equal(asked.at(-1)[2].headers.Authorization, 'Bearer session');
+  // The user's own server goes by the number of its order, and may have a certificate of its own.
+  assert.deepEqual(await account.connect('0f1e2d'), {
+    url: 'wss://own.example.com:8787/ws',
+    token: 'own token',
+    fingerprint: 'AB:CD',
+  });
   assert.deepEqual(await account.connect('../accounts'), { error: 'failed' });
 });
 

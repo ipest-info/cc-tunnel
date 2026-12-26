@@ -15,10 +15,12 @@ export type ClaudeAccount = {
 export type AccountWorkspace = {
   id: string;
   name: string;
-  // One the platform runs, or a server of the user's own, whose credential the platform does not have.
+  // One the platform runs, or a server of the user's own.
   kind: 'hosted' | 'own';
   url: string | null;
   ready: boolean;
+  // Of a server of their own: whether the user keeps its credential on the website.
+  stored?: boolean;
   // Where it goes out to the Internet: the proxy's IP address, else its host, and its country (ISO 3166).
   proxy?: { address: string; country: string | null } | null;
   // Absent where neither the website nor this computer knows it.
@@ -108,16 +110,16 @@ export default function AccountSignIn({
     });
   }
   function choose(workspace: AccountWorkspace) {
-    if (workspace.kind === 'own') return own(workspace.url!);
+    if (workspace.kind === 'own' && !workspace.stored) return own(workspace.url!);
     void run(async () => {
-      const { error: refused, url, token } = await website.connect(workspace.id);
+      const { error: refused, url, token, fingerprint = '' } = await website.connect(workspace.id);
       if (refused === 'expired') setWorkspaces(null);
       if (refused || !url || !token) return fail(refused ?? 'failed');
       connect({
         id: undefined,
         url,
         token,
-        fingerprint: '',
+        fingerprint,
         mode: 'remote',
         remember,
         autoLogin: false,
@@ -168,9 +170,9 @@ export default function AccountSignIn({
                     ? workspace.url
                       ? t('connection:account.stopped')
                       : t('connection:account.noAddress')
-                    : workspace.kind === 'own'
+                    : workspace.kind === 'own' && !workspace.stored
                       ? `${t('connection:account.own')} · ${t('connection:account.ownHint')}`
-                      : `${t('connection:account.hosted')} · ${new URL(workspace.url!).host}`}
+                      : `${t(workspace.kind === 'own' ? 'connection:account.own' : 'connection:account.hosted')} · ${new URL(workspace.url!).host}`}
                 </span>
                 {workspace.proxy && (
                   <span className="login-account-detail">{proxyText(workspace.proxy)}</span>

@@ -223,7 +223,7 @@ final class AuthSessionManager: ObservableObject {
 
   func choose(_ workspace: ConsoleWorkspace) async {
     guard !isBusy, let console else { return }
-    if workspace.own {
+    if workspace.own && workspace.stored != true {
       openCredentialEditor()
       serverInput = workspace.url ?? ""
       fingerprintInput = ""
@@ -237,7 +237,10 @@ final class AuthSessionManager: ObservableObject {
     let candidate: Account
     do {
       let connection = try await console.site.connect(workspace.id, token: console.token)
-      guard let entry = Workspace(address: connection.url) else { throw LoginError.invalidResponse }
+      guard
+        let entry = Workspace(
+          address: connection.url, fingerprint: connection.fingerprint ?? "")
+      else { throw LoginError.invalidResponse }
       candidate = Account(workspace: entry, token: connection.token, totp: false)
     } catch {
       isBusy = false

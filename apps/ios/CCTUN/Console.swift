@@ -8,14 +8,17 @@ struct ConsoleWorkspace: Decodable, Equatable, Identifiable {
   let kind: String
   let url: String?
   let ready: Bool
+  // The user keeps the credential of their own server on the website.
+  let stored: Bool?
   // The website of an earlier version says neither, and it does not know the account of a user's own server.
   let proxy: ConsoleProxy?
   let claude: ConsoleClaude?
-  // A server of the user's own: the platform does not have its credential.
+  // A server of the user's own.
   var own: Bool { kind == "own" }
   var hint: String {
     if !ready { return url == nil ? "请先在网站「我的服务」填写服务地址" : "已停用，请先在网站续费或联系管理员" }
-    return own ? "自建 · 第一次连接要填写一次服务凭据" : "托管 · \(url ?? "")"
+    if own { return stored == true ? "自建 · \(url ?? "")" : "自建 · 第一次连接要填写一次服务凭据" }
+    return "托管 · \(url ?? "")"
   }
 }
 
@@ -71,6 +74,8 @@ struct ConsoleLogin: Decodable {
 struct ConsoleConnection: Decodable {
   let url: String
   let token: String
+  // Of a server with a certificate it signed itself.
+  let fingerprint: String?
 }
 private struct ConsoleEntry: Decodable { let console: Bool }
 private struct ConsoleList: Decodable { let workspaces: [ConsoleWorkspace] }

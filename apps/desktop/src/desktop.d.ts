@@ -182,7 +182,9 @@ declare global {
           site?: string;
           workspaces?: import('./AccountSignIn.tsx').AccountWorkspace[];
         }>;
-        connect: (id: string) => Promise<{ error?: string; url?: string; token?: string }>;
+        connect: (
+          id: string,
+        ) => Promise<{ error?: string; url?: string; token?: string; fingerprint?: string }>;
       };
       // Signs in to the service: its connection's window connects in the background, reported through
       // `onSignIn`, and is shown once connected. `shown`: the service's window was open already and is shown.
