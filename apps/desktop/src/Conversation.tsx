@@ -1,7 +1,4 @@
 import {
-  lazy,
-  PureComponent,
-  Suspense,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -78,25 +75,7 @@ import type { FilesWhere, Link, Place } from './links.ts';
 import { followLink, linkMenu } from './linkActions.ts';
 import { pictureUrl, toolPictures } from './pictures.ts';
 import { Picture, PictureDialog } from './Picture.tsx';
-
-const RichText = lazy(() => import('./RichText.tsx'));
-// An earlier page can bring a reply that Markdown or one of its renderers cannot
-// display. Keep that message readable without unmounting the conversation and draft.
-class Rich extends PureComponent<{ text: string }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    const { text } = this.props;
-    if (this.state.failed) return <p className="plain-reply">{text}</p>;
-    return (
-      <Suspense fallback={<p>{text}</p>}>
-        <RichText text={text} />
-      </Suspense>
-    );
-  }
-}
+import { Rich } from './Rich.tsx';
 
 type Tool = Extract<TranscriptItem, { kind: 'tool' }>;
 // The service's time limit on a removal's approval (apps/server/src/approval-countdown.ts).
@@ -832,14 +811,6 @@ function NoticeLine({ item }: { item: Notice }) {
 const spent = (t: T, turn: Turn) =>
   duration(t, turn.startedAt, Date.parse(turn.endedAt!) - turn.pausedMs);
 
-// A question put in while the run goes on closes the turn before it, but the run has not finished: that turn and the
-// ones joined to it stay as they were until it has.
-function heldOpen(turns: Turn[], index: number) {
-  let last = index;
-  while (turns[last + 1]?.joined) last++;
-  return last > index && !turns[last].endedAt;
-}
-
 // Claude's plan in its place in the turn. One whose input carries no plan is shown as any other call.
 function PlanStep({ tool, live, folded }: { tool: Tool; live: Live; folded?: boolean }) {
   const found = planOf(tool.input);
@@ -887,13 +858,11 @@ function TurnView({
   native,
   live,
   latest,
-  held,
 }: {
   turn: Turn;
   native: boolean;
   live: Live;
   latest: boolean;
-  held: boolean;
 }) {
   const t = useT();
   const active = !turn.endedAt;
@@ -940,7 +909,7 @@ function TurnView({
           joined={turn.joined}
         />
       )}
-      {active || held || expanded || !folds
+      {turn.open || expanded || !folds
         ? steps()
         : turn.steps.length > 0 && (
             <>
@@ -1723,7 +1692,6 @@ export default function Conversation({
                   native={native}
                   live={live}
                   latest={index === turns.length - 1}
-                  held={heldOpen(turns, index)}
                 />
               ))}
             </LinkPlace.Provider>
