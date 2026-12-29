@@ -339,7 +339,7 @@ test('employee preview separates network, profile and authorization without real
   await expect(setup).toContainText('账号已登录 · 示例团队');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByLabel('员工与授权方式').selectOption('api');
+  await page.getByLabel('账号与授权方式').selectOption('api');
   await expect(setup).toContainText('启动浏览器');
   await expect(setup).not.toContainText('示例团队');
   await expect(setup).toContainText('当前使用 API key');

@@ -279,7 +279,17 @@
         "tip1": {
           "title": "A quick question needs no project",
           "text": "Just click “New session”: you get a plain session, listed under “Recent”."
-        }
+        },
+        "site": "Connect to a workspace with a website account",
+        "siteList": [
+          "If your workspace was set up on a CCTUN website, enter the website’s address, your email and password on the sign-in page, then click the workspace. No service token is needed.",
+          "The list shows each workspace’s proxy and Claude account, and which computers and browsers are connected now. One that is not running or cannot be reached is marked in red.",
+          "A workspace on your own server asks for its service token the first time. Once connected, the token is kept on the website by default, so later you connect at once. You can clear it there at any time.",
+          "Below the list you can set up two-step verification for the website account. If you run your own service without a website account, click “Connect with a service token”."
+        ]
+      },
+      "news": {
+        "site": "Sign in once with your website account to connect to your workspaces and see how each one is doing."
       }
     },
     "sessions": {

@@ -226,6 +226,8 @@ const shapes: ArticleShape[] = [
         key: 'tip1',
         tone: 'tip',
       },
+      { kind: 'heading', id: 'site', since: '0.3.33.2', news: true },
+      { kind: 'list', key: 'siteList', since: '0.3.33.2' },
     ],
     related: ['how-it-works', 'approval', 'settings'],
   },
@@ -1140,18 +1142,18 @@ const shapes: ArticleShape[] = [
       {
         kind: 'heading',
         id: 'limit',
-        since: '0.3.34',
+        since: '0.3.33.2',
         news: true,
       },
       {
         kind: 'p',
         key: 'p3',
-        since: '0.3.34',
+        since: '0.3.33.2',
       },
       {
         kind: 'list',
         key: 'limitList',
-        since: '0.3.34',
+        since: '0.3.33.2',
       },
       {
         kind: 'p',
