@@ -15,7 +15,10 @@ test(
   { skip: (process.platform !== 'win32' || !existsSync(bash)) && 'Git Bash on Windows' },
   (t) => {
     const directory = mkdtempSync(join(tmpdir(), 'cctun-launcher-'));
-    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    // Windows holds the node.exe that ran for a moment after it ends.
+    t.after(() =>
+      rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
+    );
     writeFileSync(join(directory, 'cctun'), GIT_BASH_LAUNCHER);
     copyFileSync(process.execPath, join(directory, 'node.exe'));
     writeFileSync(
