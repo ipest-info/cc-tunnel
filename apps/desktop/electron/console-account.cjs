@@ -80,6 +80,8 @@ function consoleAccount({ fetch, wait = (ms) => new Promise((done) => setTimeout
       session = { origin, token: answer.token };
       return {
         site: origin,
+        // Absent from an earlier website, which cannot set one up from here either.
+        ...(typeof listed.totp === 'boolean' ? { totp: listed.totp } : {}),
         workspaces: listed.workspaces.map(
           ({ id, name, kind, url, ready, stored, proxy, claude }) => ({
             id: String(id),
@@ -120,6 +122,70 @@ function consoleAccount({ fetch, wait = (ms) => new Promise((done) => setTimeout
         };
       }
     },
+    // Has the website keep the credential of the user's own server, so that no client asks for it again.
+    async keep(id, { url, token, fingerprint }) {
+      if (!session) return { error: 'expired' };
+      const hex = String(fingerprint ?? '')
+        .replace(/[^a-f0-9]/gi, '')
+        .toUpperCase();
+      return call(session.origin, '/orders', {
+        token: session.token,
+        body: {
+          kind: 'keep-connection',
+          id: String(id),
+          connection: { url, token, fingerprint: hex.match(/../g)?.join(':') ?? '' },
+        },
+      });
+    },
+    // Two-step verification of the account. `begin` answers with what the authenticator app needs, `confirm` turns it
+    // on with a code of the app; the website then ends the account's other sessions and gives this one a new token.
+    async secure({ kind, password, otp }) {
+      if (!session) return { error: 'expired' };
+      const begin = kind === 'begin';
+      const answer = await call(session.origin, '/security', {
+        token: session.token,
+        body: begin
+          ? { kind: 'begin', password: String(password ?? '') }
+          : { kind: 'confirm', otp: String(otp ?? '').trim() },
+      });
+      if (answer.error) {
+        if (answer.error === 'expired') session = null;
+        return { error: answer.error };
+      }
+      if (!begin) {
+        if (typeof answer.token !== 'string') return { error: 'failed' };
+        session = { ...session, token: answer.token };
+        return { enabled: true };
+      }
+      const { seed, recovery, qr } = answer;
+      if (![seed, recovery, qr].every((item) => typeof item === 'string'))
+        return { error: 'failed' };
+      if (!qr.startsWith('data:image/png;base64,')) return { error: 'failed' };
+      return { seed, recovery, qr };
+    },
   };
 }
-module.exports = { consoleAccount, siteOrigin };
+// Whether a workspace answers, asked from this computer: `down` where its server does but the workspace does not run,
+// `unreachable` where nothing answers. A certificate is not judged here: signing in does that.
+async function workspaceHealth(fetch, url) {
+  const address = String(url ?? '')
+    .replace(/^ws/i, 'http')
+    .replace(/\/ws$/, '/health');
+  if (!/^https?:\/\//i.test(address) || !URL.canParse(address)) return 'unreachable';
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { status } = await fetch(address, {
+        redirect: 'manual',
+        credentials: 'omit',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      });
+      // A server that keeps this page to itself still answers.
+      return status >= 500 ? 'down' : 'ok';
+    } catch (error) {
+      if (/ERR_CERT_|ERR_SSL_|redirect/i.test(String(error?.message))) return 'ok';
+      if (attempt) return 'unreachable';
+    }
+  }
+}
+module.exports = { consoleAccount, siteOrigin, workspaceHealth };

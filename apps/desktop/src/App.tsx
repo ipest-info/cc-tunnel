@@ -2195,6 +2195,18 @@ export function App({
     : (state.account?.email ??
       capabilities?.account.email ??
       t(nativeMode ? 'nav:bar.accountUnnamed' : 'nav:bar.simulation'));
+  // Always in sight, as each workspace may be signed in to another account. Unknown until the service has said.
+  const claudeLabel =
+    nativeMode && state.account
+      ? {
+          name: signedOut ? t('nav:bar.claudeSignedOut') : apiKeyUsed ? 'API key' : accountName,
+          plan: signedOut || apiKeyUsed ? undefined : state.account.subscriptionType,
+          title: signedOut
+            ? t('nav:bar.claudeSignedOut')
+            : t('nav:bar.claudeAccount', { name: apiKeyUsed ? 'API key' : accountName }),
+          open: () => open('settings', 'account'),
+        }
+      : undefined;
   const publishedVersion =
     update && ['available', 'manual'].includes(update.state) ? (update.latest ?? null) : null;
   // The client's upgrade, to the service's version (see client-update-policy.ts); while one runs, how it goes
@@ -2720,6 +2732,7 @@ export function App({
         openMenu={(item, position) => setMenu({ kind: 'bar', label: item.label, ...position })}
         connected={connected}
         adapterName={adapterName}
+        account={claudeLabel}
         files={
           sidePanelAvailable
             ? {
@@ -2858,6 +2871,7 @@ export function App({
       ) : (
         <>
           <Sidebar
+            account={claudeLabel}
             sessions={sessions}
             elsewhere={elsewhere}
             devices={state.devices}

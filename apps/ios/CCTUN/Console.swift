@@ -56,6 +56,7 @@ struct ConsoleError: LocalizedError, Equatable {
     case "site": return "请填写网站地址，例如 cctun.example.com。"
     case "not-console": return "这个地址不是 CCTUN 网站，请核对后重试。"
     case "credentials": return "邮箱、密码或动态码不正确，请核对后重试。"
+    case "verification": return "密码或动态码不正确，请核对后重试。"
     case "limited": return "尝试次数过多，请 15 分钟后再试。"
     case "expired": return "登录已过期，请重新登录。"
     case "client-role": return "管理员账号没有自己的工作空间，请用普通用户账号登录。"
@@ -78,7 +79,29 @@ struct ConsoleConnection: Decodable {
   let fingerprint: String?
 }
 private struct ConsoleEntry: Decodable { let console: Bool }
-private struct ConsoleList: Decodable { let workspaces: [ConsoleWorkspace] }
+struct ConsoleList: Decodable {
+  let workspaces: [ConsoleWorkspace]
+  // Whether the account has two-step verification. An earlier website does not say.
+  let totp: Bool?
+}
+// What an authenticator app needs, and the code that signs in without it once.
+struct ConsoleSetup: Decodable, Equatable {
+  let seed: String
+  let recovery: String
+}
+private struct ConsoleSecured: Decodable { let token: String }
+private struct ConsoleKept: Decodable {}
+private struct ConsoleKeep: Encodable {
+  struct Connection: Encodable {
+    let url: String
+    let token: String
+    let fingerprint: String
+  }
+  var kind = "keep-connection"
+  let id: String
+  let connection: Connection
+}
+enum ConsoleHealth { case ok, down, unreachable }
 private struct ConsoleFailure: Decodable { let error: String? }
 
 struct Console {
@@ -109,7 +132,7 @@ struct Console {
   }
 
   private func call<T: Decodable>(
-    _ path: String, token: String? = nil, post: Bool = true, body: [String: String]? = nil
+    _ path: String, token: String? = nil, post: Bool = true, body: (any Encodable)? = nil
   ) async throws -> T {
     let config = URLSessionConfiguration.ephemeral
     config.httpShouldSetCookies = false
@@ -150,9 +173,62 @@ struct Console {
       "login", body: Console.loginBody(account: account, password: password, otp: otp))
   }
 
-  func workspaces(token: String) async throws -> [ConsoleWorkspace] {
-    let list: ConsoleList = try await call("connections", token: token, post: false)
-    return list.workspaces
+  func workspaces(token: String) async throws -> ConsoleList {
+    try await call("connections", token: token, post: false)
+  }
+
+  func beginSecurity(password: String, token: String) async throws -> ConsoleSetup {
+    try await call(
+      "security", token: token,
+      body: ["kind": "begin", "password": password] as [String: String])
+  }
+
+  // Ends the other sessions of the account, and gives this one a new token.
+  func confirmSecurity(otp: String, token: String) async throws -> String {
+    let answer: ConsoleSecured = try await call(
+      "security", token: token, body: ["kind": "confirm", "otp": otp] as [String: String])
+    return answer.token
+  }
+
+  // "ab12…" as the website writes it: "AB:12:…".
+  static func fingerprint(_ text: String) -> String {
+    let hex = Array(text.uppercased().filter(\.isHexDigit))
+    return stride(from: 0, to: hex.count, by: 2)
+      .map { String(hex[$0..<min($0 + 2, hex.count)]) }
+      .joined(separator: ":")
+  }
+
+  // Has the website keep the credential of the user's own server, so that no client asks for it again.
+  func keep(_ id: String, workspace: Workspace, credential: String, token: String) async throws {
+    let connection = ConsoleKeep.Connection(
+      url: workspace.origin, token: credential,
+      fingerprint: Console.fingerprint(workspace.fingerprint))
+    let _: ConsoleKept = try await call(
+      "orders", token: token, body: ConsoleKeep(id: id, connection: connection))
+  }
+
+  // Whether a workspace answers, asked from this device. Its certificate is judged when signing in.
+  static func health(_ address: String) async -> ConsoleHealth {
+    guard let url = URL(string: address)?.appendingPathComponent("health") else {
+      return .unreachable
+    }
+    let config = URLSessionConfiguration.ephemeral
+    config.httpShouldSetCookies = false
+    config.timeoutIntervalForRequest = 8
+    config.timeoutIntervalForResource = 8
+    let session = URLSession(configuration: config)
+    defer { session.finishTasksAndInvalidate() }
+    do {
+      let (_, response) = try await session.data(from: url)
+      return ((response as? HTTPURLResponse)?.statusCode ?? 0) >= 500 ? .down : .ok
+    } catch let error as URLError {
+      switch error.code {
+      case .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+        .serverCertificateHasBadDate, .serverCertificateNotYetValid, .secureConnectionFailed:
+        return .ok
+      default: return .unreachable
+      }
+    } catch { return .unreachable }
   }
 
   func connect(_ id: String, token: String) async throws -> ConsoleConnection {

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { LogIn } from 'lucide-react';
+import { LogIn, TriangleAlert } from 'lucide-react';
 import { localeOf, useT } from './i18n.ts';
 import type { ConnectionForm } from './LoginPage.tsx';
+import { serviceKey } from './shared.ts';
 import type { Account } from './shared.ts';
+import AccountSecurity from './AccountSecurity.tsx';
 
 export type ClaudeAccount = {
   loggedIn: boolean;
@@ -67,6 +69,10 @@ export default function AccountSignIn({
   // Asked for once the website says that the account has two-step verification.
   const [otp, setOtp] = useState<string | null>(null);
   const [remember, setRemember] = useState(true);
+  // Whether the website is to keep the credential of a server of the user's own, once it is typed in here.
+  const [keep, setKeep] = useState(true);
+  // Whether the account has two-step verification; null where the website does not say.
+  const [secured, setSecured] = useState<boolean | null>(null);
   const [workspaces, setWorkspaces] = useState<AccountWorkspace[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +83,27 @@ export default function AccountSignIn({
       setName((typed) => typed || last.account);
     });
   }, []);
+  // What the workspaces that can be chosen answer, asked again while the list is shown.
+  const [health, setHealth] = useState<Record<string, 'ok' | 'down' | 'unreachable'>>({});
+  useEffect(() => {
+    if (!workspaces) return;
+    let current = true;
+    const look = () => {
+      for (const { id, url, ready } of workspaces)
+        if (ready && url)
+          void website.health(url).then(
+            (state) => current && setHealth((known) => ({ ...known, [id]: state })),
+            () => {},
+          );
+    };
+    setHealth({});
+    look();
+    const timer = setInterval(look, 30_000);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [workspaces]);
   const fail = (code: string) =>
     setError(t(reasons[code as keyof typeof reasons] ?? reasons.failed));
   async function run(task: () => Promise<void>) {
@@ -106,11 +133,18 @@ export default function AccountSignIn({
       if (result.error) return fail(result.error);
       setPassword('');
       setOtp(null);
+      setSecured(result.totp ?? null);
       setWorkspaces(result.workspaces ?? []);
     });
   }
   function choose(workspace: AccountWorkspace) {
-    if (workspace.kind === 'own' && !workspace.stored) return own(workspace.url!);
+    const asks = workspace.kind === 'own' && !workspace.stored;
+    void website.keep(asks && keep ? { id: workspace.id, url: workspace.url! } : null);
+    if (asks) {
+      // This computer may have it from an earlier connection.
+      const known = savedAt(workspace.url);
+      return known ? reconnect(known) : own(workspace.url!);
+    }
     void run(async () => {
       const { error: refused, url, token, fingerprint = '' } = await website.connect(workspace.id);
       if (refused === 'expired') setWorkspaces(null);
@@ -124,6 +158,21 @@ export default function AccountSignIn({
         remember,
         autoLogin: false,
       });
+    });
+  }
+  const savedAt = (url: string | null) =>
+    url ? saved.find((account) => serviceKey(account.url) === serviceKey(url)) : undefined;
+  function reconnect(account: Account) {
+    setError(null);
+    attempt();
+    connect({
+      id: undefined,
+      url: account.url,
+      fingerprint: account.fingerprint,
+      mode: account.mode,
+      token: '',
+      remember: true,
+      autoLogin: account.autoLogin,
     });
   }
   function proxyText({ address, country }: NonNullable<AccountWorkspace['proxy']>) {
@@ -170,10 +219,22 @@ export default function AccountSignIn({
                     ? workspace.url
                       ? t('connection:account.stopped')
                       : t('connection:account.noAddress')
-                    : workspace.kind === 'own' && !workspace.stored
+                    : workspace.kind === 'own' && !workspace.stored && !savedAt(workspace.url)
                       ? `${t('connection:account.own')} · ${t('connection:account.ownHint')}`
                       : `${t(workspace.kind === 'own' ? 'connection:account.own' : 'connection:account.hosted')} · ${new URL(workspace.url!).host}`}
                 </span>
+                {workspace.ready && ['down', 'unreachable'].includes(health[workspace.id]) && (
+                  <span className="login-account-detail workspace-trouble" role="status">
+                    <TriangleAlert aria-hidden="true" />
+                    {t(
+                      health[workspace.id] === 'down'
+                        ? 'connection:account.down'
+                        : workspace.kind === 'own'
+                          ? 'connection:account.ownUnreachable'
+                          : 'connection:account.unreachable',
+                    )}
+                  </span>
+                )}
                 {workspace.proxy && (
                   <span className="login-account-detail">{proxyText(workspace.proxy)}</span>
                 )}
@@ -192,6 +253,26 @@ export default function AccountSignIn({
           />
           {t('connection:account.remember')}
         </label>
+        {workspaces.some(({ kind, ready, stored }) => kind === 'own' && ready && !stored) && (
+          <label className="login-remember">
+            <input
+              type="checkbox"
+              checked={keep}
+              onChange={(event) => setKeep(event.target.checked)}
+            />
+            {t('connection:account.keep')}
+          </label>
+        )}
+        {secured !== null && (
+          <AccountSecurity
+            enabled={secured}
+            changed={() => setSecured(true)}
+            expired={() => {
+              setWorkspaces(null);
+              fail('expired');
+            }}
+          />
+        )}
         {messages}
         {!idle && <p role="status">{t('connection:account.opening')}</p>}
         <button
@@ -212,23 +293,7 @@ export default function AccountSignIn({
           <ul className="workspace-choices">
             {saved.map((account) => (
               <li key={account.id}>
-                <button
-                  type="button"
-                  disabled={!idle}
-                  onClick={() => {
-                    setError(null);
-                    attempt();
-                    connect({
-                      id: undefined,
-                      url: account.url,
-                      fingerprint: account.fingerprint,
-                      mode: account.mode,
-                      token: '',
-                      remember: true,
-                      autoLogin: account.autoLogin,
-                    });
-                  }}
-                >
+                <button type="button" disabled={!idle} onClick={() => reconnect(account)}>
                   <span className="login-account-name">{account.label}</span>
                 </button>
               </li>

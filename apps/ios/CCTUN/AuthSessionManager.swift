@@ -32,6 +32,13 @@ final class AuthSessionManager: ObservableObject {
   @Published private(set) var otpRequired = false
   @Published private(set) var workspaces: [ConsoleWorkspace] = []
   private var console: (site: Console, token: String)?
+  @Published private(set) var health: [String: ConsoleHealth] = [:]
+  // The website keeps the credential of a server of the user's own, once it is typed in here.
+  @Published var keepCredential = true
+  private var keeping: ConsoleWorkspace?
+  // Two-step verification of the account; nil where the website does not say.
+  @Published private(set) var secured: Bool?
+  @Published private(set) var setup: ConsoleSetup?
   @Published var isBusy = false
   @Published var errorMessage = ""
   @Published var reloadToken = UUID()
@@ -155,6 +162,7 @@ final class AuthSessionManager: ObservableObject {
 
   func openCredentialEditor() {
     guard !isBusy else { return }
+    keeping = nil
     if stage == .ready { invalidateSession(revoke: true) }
     serverInput = displayHost
     fingerprintInput = account?.workspace.fingerprint ?? ""
@@ -166,6 +174,7 @@ final class AuthSessionManager: ObservableObject {
   // Back to the workspaces of the account, or to signing in when that has ended.
   func switchWorkspace() {
     guard !isBusy else { return }
+    keeping = nil
     if stage == .ready { invalidateSession(revoke: true) }
     errorMessage = ""
     passwordInput = ""
@@ -208,7 +217,11 @@ final class AuthSessionManager: ObservableObject {
         otpRequired = true
         return
       }
-      workspaces = try await site.workspaces(token: token)
+      let list = try await site.workspaces(token: token)
+      workspaces = list.workspaces
+      secured = list.totp
+      setup = nil
+      health = [:]
       console = (site, token)
       UserDefaults.standard.set(site.site.origin, forKey: "website")
       UserDefaults.standard.set(accountInput, forKey: "websiteAccount")
@@ -225,6 +238,7 @@ final class AuthSessionManager: ObservableObject {
     guard !isBusy, let console else { return }
     if workspace.own && workspace.stored != true {
       openCredentialEditor()
+      keeping = keepCredential ? workspace : nil
       serverInput = workspace.url ?? ""
       fingerprintInput = ""
       if let saved = account, saved.workspace == Workspace(address: serverInput) {
@@ -232,6 +246,7 @@ final class AuthSessionManager: ObservableObject {
       }
       return
     }
+    keeping = nil
     isBusy = true
     errorMessage = ""
     let candidate: Account
@@ -251,6 +266,58 @@ final class AuthSessionManager: ObservableObject {
     isBusy = false
     totpCode = ""
     await login(candidate)
+  }
+
+  func checkHealth() async {
+    let list = workspaces.filter { $0.ready }
+    await withTaskGroup(of: (String, ConsoleHealth).self) { group in
+      for workspace in list {
+        guard let url = workspace.url else { continue }
+        group.addTask { (workspace.id, await Console.health(url)) }
+      }
+      for await (id, state) in group { health[id] = state }
+    }
+  }
+
+  func beginSecurity(password: String) async {
+    await secure { site, token in
+      try await site.beginSecurity(password: password, token: token)
+    }
+  }
+
+  private func secure(_ step: (Console, String) async throws -> ConsoleSetup?) async {
+    guard !isBusy, let console else { return }
+    isBusy = true
+    errorMessage = ""
+    defer { isBusy = false }
+    do { setup = try await step(console.site, console.token) } catch {
+      if (error as? ConsoleError)?.code == "expired" { endSession() }
+      errorMessage = websiteMessage(error)
+    }
+  }
+
+  func confirmSecurity(otp: String) async {
+    await secure { site, token in
+      let next = try await site.confirmSecurity(otp: otp, token: token)
+      self.console = (site, next)
+      self.secured = true
+      return nil
+    }
+  }
+
+  func cancelSecurity() {
+    setup = nil
+    errorMessage = ""
+  }
+
+  private func endSession() {
+    console = nil
+    workspaces = []
+    setup = nil
+    passwordInput = ""
+    otpInput = ""
+    otpRequired = false
+    stage = .signIn
   }
 
   private func websiteMessage(_ error: Error) -> String {
@@ -323,6 +390,16 @@ final class AuthSessionManager: ObservableObject {
       value.session = response.value(forHTTPHeaderField: "Set-Cookie")
       value.totp = result.totpEnabled
       try await enter(value)
+      if let kept = keeping, let console,
+        Workspace(address: kept.url ?? "")?.origin == value.workspace.origin
+      {
+        keeping = nil
+        // Without it the workspace works all the same, and asks for the credential on another device.
+        Task {
+          try? await console.site.keep(
+            kept.id, workspace: value.workspace, credential: value.token, token: console.token)
+        }
+      }
     } catch { errorMessage = message(error) }
   }
 

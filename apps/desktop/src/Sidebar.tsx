@@ -32,6 +32,8 @@ import type { MenuPosition } from './ui.tsx';
 import { AgentToggle, AgentRows, type Agents } from './Agents.tsx';
 import HelpLink from './HelpLink.tsx';
 import { useDragScroll } from './useDragScroll.ts';
+import { AccountButton } from './TitleBar.tsx';
+import type { ClaudeAccountLabel } from './TitleBar.tsx';
 
 function activity(t: T, session: Session) {
   if (!session.activeRun)
@@ -64,6 +66,7 @@ type Elsewhere = {
 };
 
 export default function Sidebar({
+  account,
   localProjects = true,
   sessions,
   elsewhere,
@@ -91,6 +94,7 @@ export default function Sidebar({
   deviceMenu,
   footer,
 }: {
+  account?: ClaudeAccountLabel;
   localProjects?: boolean;
   sessions: Session[];
   // Sessions on the user's other computers: listed apart, by computer and under it by project, and not part of any
@@ -433,6 +437,7 @@ export default function Sidebar({
           {searching ? <X /> : <Search />}
         </IconButton>
       </div>
+      {account && <AccountButton account={account} className="in-sidebar" />}
       {searching && (
         <label className="session-search">
           <Search />

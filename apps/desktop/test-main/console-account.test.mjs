@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-const { consoleAccount, siteOrigin } = createRequire(import.meta.url)(
+const { consoleAccount, siteOrigin, workspaceHealth } = createRequire(import.meta.url)(
   '../electron/console-account.cjs',
 );
 
@@ -118,4 +118,70 @@ test('a session the website no longer knows has to sign in again', async () => {
   await account.signIn(form);
   assert.deepEqual(await account.connect('alice'), { error: 'expired' });
   assert.deepEqual(await account.connect('alice'), { error: 'expired' });
+});
+
+test('the website keeps a credential and sets up two-step verification for the session', async () => {
+  const tokens = [];
+  const bodies = [];
+  const answer = (value) => (options) => {
+    tokens.push(options.headers.Authorization);
+    bodies.push(options.body && JSON.parse(options.body));
+    return typeof value === 'function' ? value(bodies.at(-1)) : [200, value];
+  };
+  const qr = 'data:image/png;base64,AA';
+  const { account } = website({
+    '/entry': entry,
+    '/login': [200, { token: 'first' }],
+    '/connections': [200, { workspaces: [], totp: false }],
+    '/orders': answer({ order: {} }),
+    '/security': answer((body) =>
+      body.kind === 'begin'
+        ? [200, { seed: 'S', recovery: 'R', qr }]
+        : body.otp === '123456'
+          ? [200, { token: 'second', enabled: true }]
+          : [403, { error: 'verification' }],
+    ),
+  });
+  assert.deepEqual(await account.keep('0f1e2d', {}), { error: 'expired' });
+  assert.deepEqual(await account.secure({ kind: 'begin' }), { error: 'expired' });
+  assert.equal((await account.signIn(form)).totp, false);
+  const login = { url: 'wss://own.example.com/ws', token: 'own token', remember: true };
+  await account.keep('0f1e2d', { ...login, fingerprint: 'ab:12cd' });
+  assert.deepEqual(bodies.at(-1), {
+    kind: 'keep-connection',
+    id: '0f1e2d',
+    connection: { url: login.url, token: login.token, fingerprint: 'AB:12:CD' },
+  });
+  await account.keep('0f1e2d', { ...login, fingerprint: '' });
+  assert.equal(bodies.at(-1).connection.fingerprint, '');
+  assert.deepEqual(await account.secure({ kind: 'begin', password: 'p' }), {
+    seed: 'S',
+    recovery: 'R',
+    qr,
+  });
+  assert.deepEqual(await account.secure({ kind: 'confirm', otp: '1' }), { error: 'verification' });
+  assert.deepEqual(await account.secure({ kind: 'confirm', otp: ' 123456 ' }), { enabled: true });
+  // The website ended the first session with it.
+  await account.keep('0f1e2d', { ...login, fingerprint: '' });
+  assert.equal(tokens.at(-2), 'Bearer first');
+  assert.equal(tokens.at(-1), 'Bearer second');
+});
+
+test('a workspace that does not run is told from one that does not answer', async () => {
+  const asked = [];
+  const health = (result) =>
+    workspaceHealth(async (url) => {
+      asked.push(url);
+      if (result instanceof Error) throw result;
+      return { status: result };
+    }, 'wss://own.example.com:8787/ws');
+  assert.equal(await health(200), 'ok');
+  assert.equal(await health(404), 'ok');
+  assert.equal(await health(502), 'down');
+  assert.equal(await health(new Error('net::ERR_CERT_AUTHORITY_INVALID')), 'ok');
+  assert.deepEqual(new Set(asked), new Set(['https://own.example.com:8787/health']));
+  asked.length = 0;
+  assert.equal(await health(new Error('net::ERR_CONNECTION_REFUSED')), 'unreachable');
+  assert.equal(asked.length, 2);
+  assert.equal(await workspaceHealth(null, 'file:///x'), 'unreachable');
 });
