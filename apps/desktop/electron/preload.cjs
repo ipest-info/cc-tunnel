@@ -86,6 +86,7 @@ contextBridge.exposeInMainWorld('desktop', {
     connect: (id) => invoke('website:connect', id),
     keep: (workspace) => invoke('website:keep', workspace),
     health: (url) => invoke('website:health', url),
+    clients: () => invoke('website:clients'),
     secure: (step) => invoke('website:secure', step),
   },
   startSignIn: (login) => invoke('launcher:start', login),

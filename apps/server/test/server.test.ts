@@ -1396,6 +1396,21 @@ test('the newest client installer is announced on sign-in and downloads only wit
   assert.equal(await download.text(), 'installer bytes');
 });
 
+test('the service tells whoever has its secret which computers are connected', async (t) => {
+  const f = await fixture(t);
+  const ask = (secret: string) =>
+    fetch(f.url + '/clients', { headers: { Authorization: `Bearer ${secret}` } });
+  assert.equal((await ask('wrong')).status, 401);
+  const before = (await (await ask(token)).json()) as { computers: string[]; browsers: number };
+  assert.equal(before.browsers, 0);
+  const client = new Client(f.url);
+  await client.open();
+  const now = (await (await ask(token)).json()) as { computers: string[] };
+  assert.ok(now.computers.length >= 1);
+  assert.equal(new Set(now.computers).size, now.computers.length);
+  client.socket.close();
+});
+
 test('a project moves to another folder of its computer with all its sessions, and every window hears of each', async (t) => {
   const f = await fixture(t);
   const desk = await f.connect();

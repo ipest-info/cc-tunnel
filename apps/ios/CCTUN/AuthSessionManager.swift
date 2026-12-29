@@ -269,6 +269,12 @@ final class AuthSessionManager: ObservableObject {
   }
 
   func checkHealth() async {
+    // Who is connected changes, and comes with the list. An answer that fails to come leaves the last one.
+    if let asked = console, let list = try? await asked.site.workspaces(token: asked.token),
+      console?.token == asked.token
+    {
+      workspaces = list.workspaces
+    }
     let list = workspaces.filter { $0.ready }
     await withTaskGroup(of: (String, ConsoleHealth).self) { group in
       for workspace in list {

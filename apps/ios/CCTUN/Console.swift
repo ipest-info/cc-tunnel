@@ -13,6 +13,8 @@ struct ConsoleWorkspace: Decodable, Equatable, Identifiable {
   // The website of an earlier version says neither, and it does not know the account of a user's own server.
   let proxy: ConsoleProxy?
   let claude: ConsoleClaude?
+  // Not known of a user's own server either: nothing here asks it.
+  let clients: ConsoleClients?
   // A server of the user's own.
   var own: Bool { kind == "own" }
   var hint: String {
@@ -46,6 +48,20 @@ struct ConsoleClaude: Decodable, Equatable {
     if !loggedIn { return nil }
     let parts = [email, plan?.capitalized].compactMap { $0 }
     return "Claude 账号：" + (parts.isEmpty ? "已登录" : parts.joined(separator: " · "))
+  }
+}
+
+// Who is connected to a workspace now: the user's computers by name, and how many browsers.
+struct ConsoleClients: Decodable, Equatable {
+  let computers: [String]
+  let total: Int?
+  let browsers: Int
+  var hint: String {
+    let more = (total ?? 0) - computers.count
+    let parts =
+      computers + (more > 0 ? ["另外 \(more) 台电脑"] : [])
+      + (browsers > 0 ? ["\(browsers) 个浏览器"] : [])
+    return parts.isEmpty ? "目前没有客户端连接" : "已有客户端连接：" + parts.joined(separator: " · ")
   }
 }
 

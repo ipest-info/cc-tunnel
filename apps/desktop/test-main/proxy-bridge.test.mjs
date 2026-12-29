@@ -8,6 +8,7 @@ import {
   connectionWaits,
   controlTlsOptions,
   openProxyBridge,
+  readClients,
   serviceConnection,
 } from '../electron/proxy-bridge.mjs';
 import { WebSocket } from 'ws';
@@ -111,6 +112,35 @@ test('a service named by its address has its certificate checked against that ad
       host: '127.0.0.1',
     });
   }
+});
+
+test('who is connected to a service is asked with its pin and secret, and of an earlier one not known', async (t) => {
+  const { createServer } = await import('node:https');
+  const { X509Certificate } = await import('node:crypto');
+  const { once } = await import('node:events');
+  const { defaultCertificate } = await import('../../server/test/fixtures/web-certificates.ts');
+  const fingerprint = new X509Certificate(defaultCertificate.cert).fingerprint256;
+  const clients = { computers: ['pc'], browsers: 1 };
+  const asked = [];
+  const service = createServer(defaultCertificate, ({ url, headers }, response) => {
+    asked.push([url, headers.authorization]);
+    if (headers.authorization !== 'Bearer secret') response.writeHead(404).end();
+    else response.end(JSON.stringify(clients));
+  });
+  service.listen(0, '127.0.0.1');
+  await once(service, 'listening');
+  t.after(() => {
+    service.closeAllConnections();
+    service.close();
+  });
+  const url = `wss://127.0.0.1:${service.address().port}/ws`;
+  assert.deepEqual(await readClients(url, fingerprint, 'secret'), clients);
+  assert.equal(await readClients(url, fingerprint, 'other'), null);
+  await assert.rejects(readClients(url, 'AB'.repeat(32), 'secret'));
+  assert.deepEqual(asked, [
+    ['/clients', 'Bearer secret'],
+    ['/clients', 'Bearer other'],
+  ]);
 });
 
 test('a new TLS connection has finished its handshake when handed to HTTP and a wrong pin sends no token', async (t) => {

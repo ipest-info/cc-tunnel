@@ -79,6 +79,10 @@ async function open(page: Page) {
           },
           health: async (url: string) =>
             url.includes('home.test') ? 'unreachable' : url.includes('cloud') ? 'down' : 'ok',
+          clients: async () => ({
+            alice: { computers: ['办公室电脑', '家里笔记本'], total: 3, browsers: 1 },
+            'own-1': { computers: ['旧电脑'], total: 1, browsers: 0 },
+          }),
           secure: async (step: { kind: string; password?: string; otp?: string }) => {
             calls.push(['secure', step]);
             if (step.kind === 'begin')
@@ -197,6 +201,11 @@ test('the list tells which workspaces do not work, and sets up two-step verifica
   await expect(choice(/^家里的服务器/)).toContainText('状态异常：连不上你的服务器');
   await expect(choice(/^云服务器/)).toContainText('状态异常：工作空间没有正常运行');
   await expect(choice(/^alice/)).not.toContainText('状态异常');
+  await expect(choice(/^alice/)).toContainText(
+    '已有客户端连接：办公室电脑 · 家里笔记本 · 另外 1 台电脑 · 1 个浏览器',
+  );
+  // What was last known of one that does not answer is not shown.
+  await expect(choice(/^家里的服务器/)).not.toContainText('旧电脑');
   await page.screenshot({ path: resolve(screenshots, 'workspace-trouble.png') });
   await page.getByRole('button', { name: '绑定二次验证' }).click();
   const security = page.locator('.account-security-form');

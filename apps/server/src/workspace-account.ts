@@ -24,3 +24,27 @@ export function publishWorkspaceAccount(
     // The website then shows no account, or the last one. Keep serving the workspace.
   }
 }
+
+// Which of the user's computers and how many browsers are connected, for the website to show them. The website reads
+// 1 KiB at most, so a few names go with the count of all.
+const written = new Map<string, string>();
+export function publishWorkspaceClients(
+  directory: string,
+  id: string,
+  { computers, browsers }: { computers: string[]; browsers: number },
+) {
+  const text = JSON.stringify({
+    id,
+    computers: computers.slice(0, 5).map((name) => [...name].slice(0, 30).join('')),
+    total: computers.length,
+    browsers,
+  });
+  const file = join(directory, 'workspace-clients.json');
+  if (written.get(file) === text) return;
+  try {
+    replaceFile(file, text);
+    written.set(file, text);
+  } catch {
+    // The website then shows none, or the last ones. Keep serving the workspace.
+  }
+}

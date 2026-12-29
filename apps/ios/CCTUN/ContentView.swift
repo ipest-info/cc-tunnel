@@ -192,7 +192,10 @@ struct ContentView: View {
               .font(.headline)
               .foregroundColor(.white)
             ForEach(
-              [workspace.hint, workspace.proxy?.hint, workspace.claude?.hint].compactMap { $0 },
+              [
+                workspace.hint, workspace.ready ? workspace.clients?.hint : nil,
+                workspace.proxy?.hint, workspace.claude?.hint,
+              ].compactMap { $0 },
               id: \.self
             ) { line in
               Text(line)

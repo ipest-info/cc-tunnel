@@ -1167,6 +1167,10 @@ export type Resources = {
       claudeKey: 'Claude 账号：使用 API key';
       stopped: '已停用，请先在网站续费或联系管理员';
       noAddress: '请先在网站「我的服务」填写服务地址';
+      clients: '已有客户端连接：{{names}}';
+      noClients: '目前没有客户端连接';
+      moreComputers_other: '另外 {{count}} 台电脑';
+      browsers_other: '{{count}} 个浏览器';
       down: '状态异常：工作空间没有正常运行，请稍后再试，或在网站「我的服务」查看';
       unreachable: '状态异常：连不上工作空间，请检查网络，或在网站「我的服务」查看';
       ownUnreachable: '状态异常：连不上你的服务器，请检查服务器是否运行、端口是否放行';
@@ -6518,6 +6522,10 @@ export type Messages = {
   'connection:account.claudeKey': Record<string, never>;
   'connection:account.stopped': Record<string, never>;
   'connection:account.noAddress': Record<string, never>;
+  'connection:account.clients': { names: Value };
+  'connection:account.noClients': Record<string, never>;
+  'connection:account.moreComputers': { count: number };
+  'connection:account.browsers': { count: number };
   'connection:account.down': Record<string, never>;
   'connection:account.unreachable': Record<string, never>;
   'connection:account.ownUnreachable': Record<string, never>;

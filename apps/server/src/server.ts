@@ -164,7 +164,7 @@ import { ServiceUpdates, serviceVersion } from './updates.ts';
 import { ClaudeVersions } from './claude-versions.ts';
 import { confinedCli } from './confinement.ts';
 import type { UpdateOptions } from './updates.ts';
-import { publishWorkspaceAccount } from './workspace-account.ts';
+import { publishWorkspaceAccount, publishWorkspaceClients } from './workspace-account.ts';
 import { workspaceUsage } from './workspace-usage.ts';
 import { UsageLog, createUsageReceiver, telemetryEnvironment } from './usage.ts';
 import { WebAccess } from './web-access.ts';
@@ -571,8 +571,11 @@ export function createProxyServer(options: ServerOptions) {
       const valid =
         request.method === 'GET' && typeof ticket === 'string' && options.roxy?.redeem(ticket);
       response.writeHead(valid ? 204 : 403, { 'Cache-Control': 'no-store' }).end();
-    } else if (request.method === 'GET' && request.url === '/client/installer') {
-      // The same secret as the WebSocket: only a signed-in client can fetch the installer.
+    } else if (
+      request.method === 'GET' &&
+      (request.url === '/client/installer' || request.url === '/clients')
+    ) {
+      // The same secret as the WebSocket: only a signed-in client can fetch the installer, or ask who is connected.
       const release = releases.current;
       const address = addressOf(request);
       if (throttle.blocked(address)) {
@@ -580,6 +583,12 @@ export function createProxyServer(options: ServerOptions) {
       } else if (!authorized(request.headers.authorization?.replace(/^Bearer /, '') ?? '')) {
         refuse(address);
         response.writeHead(401).end();
+      } else if (request.url === '/clients') {
+        response.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+        });
+        response.end(JSON.stringify(connected()));
       } else if (!release) {
         response.writeHead(404).end();
       } else {
@@ -880,7 +889,28 @@ export function createProxyServer(options: ServerOptions) {
       }),
     );
   }
+  // Who is connected now, for the user to see before connecting: their computers by name, each once however many
+  // windows it has open, and how many browsers. A computer that only its runs wait for is not here.
+  function connected() {
+    return {
+      computers: [...seats.values()]
+        .filter((seat) => seat.peers.size)
+        .map((seat) => nameOf(seat.place)),
+      browsers: new Set(
+        [...peers].flatMap((peer) => (peer.authenticated && peer.browser ? [peer.browser] : [])),
+      ).size,
+    };
+  }
+  function publishClients() {
+    if (workspace)
+      publishWorkspaceClients(
+        store.directory,
+        workspace.id,
+        closing ? { computers: [], browsers: 0 } : connected(),
+      );
+  }
   function announce() {
+    publishClients();
     if (options.tunnel && !closing) reachable();
     const message = devices();
     const text = JSON.stringify(message);
@@ -2976,6 +3006,7 @@ export function createProxyServer(options: ServerOptions) {
       });
       send(peer, devices());
       send(peer, { type: 'plugins', plugins: plugins.list() });
+      publishClients();
       return true;
     }
     const auth = authSchema.safeParse(value);
@@ -4211,10 +4242,12 @@ export function createProxyServer(options: ServerOptions) {
       if (!address || typeof address === 'string') throw new Error('No listening address');
       // The website then knows the account before a client asks for it.
       if (workspace && options.claude) track(publishAccount().catch(() => {}));
+      publishClients();
       return `${options.tls ? 'https' : 'http'}://${options.host ?? '127.0.0.1'}:${address.port}`;
     },
     async close() {
       closing = true;
+      publishClients();
       plugins.close();
       web.close();
       updates?.stop();

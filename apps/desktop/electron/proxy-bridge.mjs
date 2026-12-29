@@ -139,6 +139,29 @@ export async function authorizedGet(address, config, path, token, resolveProxy) 
     download.end();
   });
 }
+// Which clients a service has, asked with its credential. An earlier service has no such page.
+export async function readClients(url, fingerprint, token, resolveProxy) {
+  const address = new URL(url);
+  if (address.protocol !== 'wss:') throw failure('desktop:bridge.wssOnly');
+  const signal = AbortSignal.timeout(8000);
+  const response = await authorizedGet(address, { fingerprint }, '/clients', token, resolveProxy);
+  const stop = () => response.destroy(signal.reason);
+  signal.addEventListener('abort', stop);
+  if (signal.aborted) stop();
+  try {
+    if (response.statusCode !== 200) return null;
+    let text = '';
+    response.setEncoding('utf8');
+    for await (const part of response) {
+      text += part;
+      if (text.length > 65536) return null;
+    }
+    return JSON.parse(text);
+  } finally {
+    signal.removeEventListener('abort', stop);
+    response.destroy();
+  }
+}
 export async function openProxyBridge(
   config,
   binaries,

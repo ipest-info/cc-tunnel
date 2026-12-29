@@ -189,6 +189,10 @@ declare global {
         ) => Promise<{ error?: string; url?: string; token?: string; fingerprint?: string }>;
         // Whether the workspace at this address answers now.
         health: (url: string) => Promise<'ok' | 'down' | 'unreachable'>;
+        // Who is connected to each workspace, by its ID. One that nothing is known of is left out.
+        clients: () => Promise<
+          Record<string, { computers: string[]; total: number; browsers: number }>
+        >;
         // Has the website keep the credential that this address is about to be signed in to with.
         keep: (workspace: { id: string; url: string } | null) => Promise<void>;
         secure: (

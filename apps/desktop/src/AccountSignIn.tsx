@@ -85,10 +85,15 @@ export default function AccountSignIn({
   }, []);
   // What the workspaces that can be chosen answer, asked again while the list is shown.
   const [health, setHealth] = useState<Record<string, 'ok' | 'down' | 'unreachable'>>({});
+  const [clients, setClients] = useState<Awaited<ReturnType<typeof website.clients>>>({});
   useEffect(() => {
     if (!workspaces) return;
     let current = true;
     const look = () => {
+      void website.clients().then(
+        (found) => current && setClients(found),
+        () => {},
+      );
       for (const { id, url, ready } of workspaces)
         if (ready && url)
           void website.health(url).then(
@@ -97,6 +102,7 @@ export default function AccountSignIn({
           );
     };
     setHealth({});
+    setClients({});
     look();
     const timer = setInterval(look, 30_000);
     return () => {
@@ -181,6 +187,18 @@ export default function AccountSignIn({
       proxy: [address, place].filter(Boolean).join(' · '),
     });
   }
+  function clientsText({ computers, total, browsers }: (typeof clients)[string]) {
+    const names = [
+      ...computers,
+      ...(total > computers.length
+        ? [t('connection:account.moreComputers', { count: total - computers.length })]
+        : []),
+      ...(browsers ? [t('connection:account.browsers', { count: browsers })] : []),
+    ];
+    return names.length
+      ? t('connection:account.clients', { names: names.join(' · ') })
+      : t('connection:account.noClients');
+  }
   function claudeText({ loggedIn, email, plan, apiKey }: ClaudeAccount) {
     if (apiKey) return t('connection:account.claudeKey');
     if (!loggedIn) return null;
@@ -223,6 +241,13 @@ export default function AccountSignIn({
                       ? `${t('connection:account.own')} · ${t('connection:account.ownHint')}`
                       : `${t(workspace.kind === 'own' ? 'connection:account.own' : 'connection:account.hosted')} · ${new URL(workspace.url!).host}`}
                 </span>
+                {clients[workspace.id] && health[workspace.id] === 'ok' && (
+                  <span
+                    className={`login-account-detail${clients[workspace.id].total || clients[workspace.id].browsers ? ' workspace-clients' : ''}`}
+                  >
+                    {clientsText(clients[workspace.id])}
+                  </span>
+                )}
                 {workspace.ready && ['down', 'unreachable'].includes(health[workspace.id]) && (
                   <span className="login-account-detail workspace-trouble" role="status">
                     <TriangleAlert aria-hidden="true" />
