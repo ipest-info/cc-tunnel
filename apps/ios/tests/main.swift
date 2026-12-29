@@ -66,4 +66,8 @@ precondition(listed[0].proxy?.hint == "代理：203.0.113.7 · 日本" && listed
 precondition(listed[0].claude?.hint == "Claude 账号：a@example.com · Max")
 precondition(listed[2].hint == "自建 · https://own.example:8787")
 precondition(Console.fingerprint("ab12:CD") == "AB:12:CD" && Console.fingerprint("") == "")
+precondition(
+  ConsoleClients(computers: ["办公室", "家里"], total: 3, browsers: 1).hint
+    == "已有客户端连接：办公室 · 家里 · 另外 1 台电脑 · 1 个浏览器")
+precondition(ConsoleClients(computers: [], total: nil, browsers: 0).hint == "目前没有客户端连接")
 print("iOS workspace URLs, origin isolation, pins and Web session cookie checks passed.")

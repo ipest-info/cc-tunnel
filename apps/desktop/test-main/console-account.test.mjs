@@ -15,7 +15,7 @@ function website(answers) {
     const [status, body] = typeof answer === 'function' ? answer(options) : answer;
     return new Response(JSON.stringify(body), { status });
   };
-  return { asked, account: consoleAccount({ fetch, wait: async () => {} }) };
+  return { asked, fetch, account: consoleAccount({ fetch, wait: async () => {} }) };
 }
 const form = { site: 'cctun.example.com', account: 'alice@example.com', password: 'a password' };
 const entry = [200, { console: true }];
@@ -184,4 +184,55 @@ test('a workspace that does not run is told from one that does not answer', asyn
   assert.equal(await health(new Error('net::ERR_CONNECTION_REFUSED')), 'unreachable');
   assert.equal(asked.length, 2);
   assert.equal(await workspaceHealth(null, 'file:///x'), 'unreachable');
+});
+
+test('the sign-in window learns which clients each workspace has', async () => {
+  const id = '0123456789abcdef01234567';
+  const off = '1123456789abcdef01234567';
+  let given = 0;
+  const { fetch } = website({
+    '/entry': entry,
+    '/login': [200, { token: 'first' }],
+    '/connections': [
+      200,
+      {
+        workspaces: [
+          {
+            id: 'alice',
+            kind: 'hosted',
+            ready: true,
+            clients: { computers: ['pc'], total: 7, browsers: 2 },
+          },
+          { id: 'older', kind: 'hosted', ready: true },
+          { id, kind: 'own', ready: true, stored: true },
+          { id: off, kind: 'own', ready: true, stored: false },
+        ],
+      },
+    ],
+    [`/connect/${id}`]: () => {
+      given++;
+      return [200, { url: 'https://own.example.com:8787', token: 'own', fingerprint: 'AB' }];
+    },
+  });
+  const asked = [];
+  let answer = { computers: ['nas'], browsers: 0 };
+  const account = consoleAccount({
+    fetch,
+    ask: async (...args) => {
+      asked.push(args);
+      if (!answer) throw new Error('offline');
+      return answer;
+    },
+  });
+  assert.deepEqual(await account.clients(), {});
+  await account.signIn(form);
+  const alice = { computers: ['pc'], total: 7, browsers: 2 };
+  assert.deepEqual(await account.clients(), {
+    alice,
+    [id]: { computers: ['nas'], total: 1, browsers: 0 },
+  });
+  assert.deepEqual(asked, [['wss://own.example.com:8787/ws', 'AB', 'own']]);
+  answer = null;
+  assert.deepEqual(await account.clients(), { alice });
+  assert.equal(given, 1);
 });

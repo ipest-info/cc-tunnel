@@ -27,8 +27,23 @@ function proxyOf(proxy) {
   return address || country ? { address, country } : null;
 }
 
-function consoleAccount({ fetch, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
+// Which clients a workspace has now, by the name of each computer; `total` counts those not named too.
+function clientsOf(value) {
+  if (!Array.isArray(value?.computers) || !Number.isInteger(value.browsers)) return null;
+  const computers = value.computers.slice(0, 5).map((name) => String(name).slice(0, 120));
+  const total = Number.isInteger(value.total) ? value.total : value.computers.length;
+  return { computers, total: Math.max(total, computers.length), browsers: value.browsers };
+}
+
+// `ask` reads a page of the user's own server with its credential.
+function consoleAccount({
+  fetch,
+  ask,
+  wait = (ms) => new Promise((done) => setTimeout(done, ms)),
+}) {
   let session = null;
+  // The credentials of the user's own servers, asked of the website once while the session lasts, or null.
+  let credentials = new Map();
   async function call(origin, path, { token, body } = {}) {
     let response;
     try {
@@ -57,6 +72,7 @@ function consoleAccount({ fetch, wait = (ms) => new Promise((done) => setTimeout
     // `otpRequired`: the account also asks for a code. `error` is a code the window has words for.
     async signIn({ site, account, password, otp }) {
       session = null;
+      credentials = new Map();
       const origin = siteOrigin(site);
       if (!origin) return { error: 'site' };
       // Any other website must not be sent a password.
@@ -121,6 +137,34 @@ function consoleAccount({ fetch, wait = (ms) => new Promise((done) => setTimeout
           fingerprint: typeof answer.fingerprint === 'string' ? answer.fingerprint : '',
         };
       }
+    },
+    // Which clients each workspace has now, by the workspace's ID. The website knows those of the workspaces it runs;
+    // a server of the user's own is asked from here, if the website keeps its credential. Any other is left out.
+    async clients() {
+      if (!session) return {};
+      const { origin, token } = session;
+      const listed = await call(origin, '/connections', { token });
+      if (!Array.isArray(listed.workspaces)) return {};
+      const found = await Promise.all(
+        listed.workspaces.map(async ({ id, kind, ready, stored, clients }) => {
+          if (kind !== 'own') return [String(id), clientsOf(clients)];
+          if (!ready || !stored || !/^[a-f0-9]{24}$/.test(String(id))) return [];
+          try {
+            if (!credentials.has(id)) {
+              const answer = await call(origin, `/connect/${id}`, { token });
+              const given = typeof answer.url === 'string' && typeof answer.token === 'string';
+              credentials.set(id, given ? answer : null);
+            }
+            if (!credentials.get(id)) return [];
+            const { url, token: secret, fingerprint = '' } = credentials.get(id);
+            return [id, clientsOf(await ask(socketUrl(url), fingerprint, secret))];
+          } catch {
+            // Its health is told apart (see `workspaceHealth`).
+            return [];
+          }
+        }),
+      );
+      return Object.fromEntries(found.filter(([, clients]) => clients));
     },
     // Has the website keep the credential of the user's own server, so that no client asks for it again.
     async keep(id, { url, token, fingerprint }) {

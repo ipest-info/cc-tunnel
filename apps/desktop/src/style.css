@@ -517,6 +517,10 @@ button.chip.danger:hover:not(:disabled) {
   width: auto;
   margin: 0;
 }
+.workspace-choices .workspace-clients {
+  white-space: normal;
+  color: var(--ok-text);
+}
 .workspace-choices .workspace-trouble {
   display: flex;
   align-items: center;

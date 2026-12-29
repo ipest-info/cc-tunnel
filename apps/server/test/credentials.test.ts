@@ -237,6 +237,10 @@ test(
       JSON.parse(readFileSync(join(dir, 'data', 'workspace-account.json'), 'utf8')),
       { id: 'alice', loggedIn: false, apiKey: true },
     );
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(dir, 'data', 'workspace-clients.json'), 'utf8')),
+      { id: 'alice', computers: [], total: 0, browsers: 0 },
+    );
 
     const back = await service.ask({ type: 'account.use', use: 'subscription' });
     assert.ok(back.state?.type === 'account.state');

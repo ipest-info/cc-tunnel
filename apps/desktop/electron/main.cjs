@@ -1072,7 +1072,15 @@ handle('launcher:load', (event) => {
   };
 });
 // The account of the website, for the sign-in window alone. Which site and account were used last is kept.
-const website = consoleAccount({ fetch: (url, options) => net.fetch(url, options) });
+const website = consoleAccount({
+  fetch: (url, options) => net.fetch(url, options),
+  ask: async (url, fingerprint, token) => {
+    const { readClients } = await import(
+      pathToFileURL(path.join(__dirname, 'proxy-bridge.mjs')).href
+    );
+    return readClients(url, fingerprint, token, (at) => session.defaultSession.resolveProxy(at));
+  },
+});
 const fromLauncher = (event) => {
   if (event.sender !== launcherWindow?.webContents) throw new Error('Untrusted renderer');
 };
@@ -1107,6 +1115,10 @@ handle('website:connect', (event, id) => {
 handle('website:health', (event, url) => {
   fromLauncher(event);
   return workspaceHealth((address, options) => net.fetch(address, options), url);
+});
+handle('website:clients', (event) => {
+  fromLauncher(event);
+  return website.clients();
 });
 handle('website:secure', (event, step) => {
   fromLauncher(event);
