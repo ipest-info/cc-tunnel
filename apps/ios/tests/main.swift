@@ -65,4 +65,5 @@ precondition(!listed[0].own && listed[1].own && listed[1].hint.contains("填写�
 precondition(listed[0].proxy?.hint == "代理：203.0.113.7 · 日本" && listed[1].proxy == nil)
 precondition(listed[0].claude?.hint == "Claude 账号：a@example.com · Max")
 precondition(listed[2].hint == "自建 · https://own.example:8787")
+precondition(Console.fingerprint("ab12:CD") == "AB:12:CD" && Console.fingerprint("") == "")
 print("iOS workspace URLs, origin isolation, pins and Web session cookie checks passed.")

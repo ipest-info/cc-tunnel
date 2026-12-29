@@ -121,7 +121,9 @@
     "signedOut": "未登录",
     "accountUnnamed": "账号",
     "simulation": "离线模拟",
-    "mute": "免打扰此会话"
+    "mute": "免打扰此会话",
+    "claudeAccount": "Claude 账号：{{name}}",
+    "claudeSignedOut": "Claude 未登录"
   },
   "sessionActionsOf": "会话操作 · {{title}}",
   "quota": {

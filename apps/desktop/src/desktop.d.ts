@@ -180,11 +180,26 @@ declare global {
           error?: string;
           otpRequired?: boolean;
           site?: string;
+          // Whether the account has two-step verification.
+          totp?: boolean;
           workspaces?: import('./AccountSignIn.tsx').AccountWorkspace[];
         }>;
         connect: (
           id: string,
         ) => Promise<{ error?: string; url?: string; token?: string; fingerprint?: string }>;
+        // Whether the workspace at this address answers now.
+        health: (url: string) => Promise<'ok' | 'down' | 'unreachable'>;
+        // Has the website keep the credential that this address is about to be signed in to with.
+        keep: (workspace: { id: string; url: string } | null) => Promise<void>;
+        secure: (
+          step: { kind: 'begin'; password: string } | { kind: 'confirm'; otp: string },
+        ) => Promise<{
+          error?: string;
+          seed?: string;
+          recovery?: string;
+          qr?: string;
+          enabled?: boolean;
+        }>;
       };
       // Signs in to the service: its connection's window connects in the background, reported through
       // `onSignIn`, and is shown once connected. `shown`: the service's window was open already and is shown.

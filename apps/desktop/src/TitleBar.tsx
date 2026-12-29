@@ -1,9 +1,46 @@
-import { ArrowLeft, ArrowRight, PanelLeft, PanelRight, SquareTerminal } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  PanelLeft,
+  PanelRight,
+  SquareTerminal,
+  UserRound,
+} from 'lucide-react';
 import { BrowserBusyDot, BrowserDialogDot } from './BrowserPanel.tsx';
 import { useT } from './i18n.ts';
 import { useConnectionName } from './shared.ts';
 import { IconButton } from './ui.tsx';
 import type { MenuItem, MenuPosition } from './ui.tsx';
+
+// The Claude account that the workspace is signed in to.
+export type ClaudeAccountLabel = {
+  name: string;
+  plan?: string;
+  title: string;
+  open: () => void;
+};
+// In the title bar, and in the side column where the window is narrow.
+export function AccountButton({
+  account,
+  className,
+}: {
+  account: ClaudeAccountLabel;
+  className: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={`claude-account-label ${className}`}
+      title={account.title}
+      aria-label={account.title}
+      onClick={account.open}
+    >
+      <UserRound aria-hidden="true" />
+      <span>{account.name}</span>
+      {account.plan && <small>{account.plan}</small>}
+    </button>
+  );
+}
 
 export type BarMenu = { label: string; items: MenuItem[] };
 
@@ -19,6 +56,7 @@ export default function TitleBar({
   openMenu,
   connected,
   adapterName,
+  account,
   files,
 }: {
   title: string;
@@ -31,6 +69,7 @@ export default function TitleBar({
   openMenu: (menu: BarMenu, position: MenuPosition) => void;
   connected: boolean;
   adapterName: string;
+  account?: ClaudeAccountLabel;
   // The right side panel's switch (`bgOnly` in browser/mobile where only Background Tasks lives in the side panel).
   files?: {
     open: boolean;
@@ -105,6 +144,7 @@ export default function TitleBar({
           )}
         </IconButton>
       )}
+      {account && <AccountButton account={account} className="in-titlebar" />}
       <span
         className="connection-status"
         title={connectionName ? `${connectionName} · ${adapterName}` : adapterName}

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { resolve } from 'node:path';
+import { screenshots } from './helpers.ts';
 
 type Call = [string, unknown];
 declare global {
@@ -70,7 +72,24 @@ async function open(page: Page) {
             calls.push(['signIn', form]);
             if (form.password !== 'right-password') return { error: 'credentials' };
             if (!form.otp) return { otpRequired: true };
-            return { site: 'https://cctun.example.com', workspaces };
+            return { site: 'https://cctun.example.com', workspaces, totp: false };
+          },
+          keep: async (workspace: unknown) => {
+            calls.push(['keep', workspace]);
+          },
+          health: async (url: string) =>
+            url.includes('home.test') ? 'unreachable' : url.includes('cloud') ? 'down' : 'ok',
+          secure: async (step: { kind: string; password?: string; otp?: string }) => {
+            calls.push(['secure', step]);
+            if (step.kind === 'begin')
+              return step.password === 'right-password'
+                ? {
+                    seed: 'JBSWY3DPEHPK3PXP',
+                    recovery: '0123456789abcdef0123456789abcdef',
+                    qr: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==',
+                  }
+                : { error: 'verification' };
+            return step.otp === '123456' ? { enabled: true } : { error: 'verification' };
           },
           connect: async (id: string) => {
             calls.push(['connect', id]);
@@ -164,4 +183,43 @@ test('a server whose token the user keeps on the website connects at once', asyn
       token: 'own-token',
       fingerprint: 'AB:CD',
     });
+});
+
+test('the list tells which workspaces do not work, and sets up two-step verification', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByLabel('登录密码').fill('right-password');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.getByLabel('二次验证动态码').fill('123456');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  const choice = (name: RegExp) => page.getByRole('button', { name });
+  await expect(choice(/^家里的服务器/)).toContainText('状态异常：连不上你的服务器');
+  await expect(choice(/^云服务器/)).toContainText('状态异常：工作空间没有正常运行');
+  await expect(choice(/^alice/)).not.toContainText('状态异常');
+  await page.screenshot({ path: resolve(screenshots, 'workspace-trouble.png') });
+  await page.getByRole('button', { name: '绑定二次验证' }).click();
+  const security = page.locator('.account-security-form');
+  await security.getByLabel('登录密码').fill('wrong');
+  await security.getByRole('button', { name: '下一步' }).click();
+  await expect(security.getByRole('alert')).toContainText('登录密码不正确');
+  await security.getByLabel('登录密码').fill('right-password');
+  await security.getByRole('button', { name: '下一步' }).click();
+  await expect(security).toContainText('JBSWY3DPEHPK3PXP');
+  await expect(security.getByRole('img', { name: '二次验证二维码' })).toBeVisible();
+  await page.screenshot({ path: resolve(screenshots, 'workspace-security.png') });
+  await security.getByLabel('6 位动态码').fill('000000');
+  await security.getByRole('button', { name: '确认绑定' }).click();
+  await expect(security.getByRole('alert')).toContainText('动态码不正确');
+  await security.getByLabel('6 位动态码').fill('123456');
+  await security.getByRole('button', { name: '确认绑定' }).click();
+  await expect(page.getByText('账号已绑定二次验证')).toBeVisible();
+  // Its credential is asked for once more, and kept on the website unless the user says no.
+  await page.getByLabel(/加密保存到网站/).uncheck();
+  await page.getByLabel(/加密保存到网站/).check();
+  await choice(/^家里的服务器/).click();
+  await expect(page.getByLabel('服务地址')).toHaveValue('wss://home.test/ws');
+  expect(
+    await page.evaluate(() => window.accountTest.findLast(([name]) => name === 'keep')?.[1]),
+  ).toEqual({ id: 'own-1', url: 'wss://home.test/ws' });
 });

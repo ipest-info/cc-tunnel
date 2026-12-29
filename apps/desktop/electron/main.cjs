@@ -18,7 +18,7 @@ const {
   protocol,
 } = require('electron');
 const path = require('node:path');
-const { consoleAccount } = require('./console-account.cjs');
+const { consoleAccount, workspaceHealth } = require('./console-account.cjs');
 const { ownBrowsers, workspaceBrowsers } = require('./workspace-browser.cjs');
 const {
   closeSync,
@@ -1104,6 +1104,20 @@ handle('website:connect', (event, id) => {
   fromLauncher(event);
   return website.connect(id);
 });
+handle('website:health', (event, url) => {
+  fromLauncher(event);
+  return workspaceHealth((address, options) => net.fetch(address, options), url);
+});
+handle('website:secure', (event, step) => {
+  fromLauncher(event);
+  return website.secure(step ?? {});
+});
+// The user's own server whose credential the website is to keep once the connection made with it has signed in.
+let keeping = null;
+handle('website:keep', (event, workspace) => {
+  fromLauncher(event);
+  keeping = workspace ? { id: String(workspace.id), url: String(workspace.url) } : null;
+});
 // Saved once the connection's window has signed in, which makes the connection more than a try (see `create` in
 // connections.cjs), and as its choices change. Only one connection signs in by itself, so choosing it here takes it
 // from another.
@@ -1122,6 +1136,14 @@ handle('login:save', (event, login) => {
   });
   connections.setAutoLogin(base, connectionId, remember && login.autoLogin === true);
   takeShared();
+  if (keeping && connections.serviceKey(keeping.url) === connections.serviceKey(login.url)) {
+    const { id } = keeping;
+    keeping = null;
+    // Without it the workspace works all the same, and asks for the credential on another computer.
+    void website.keep(id, login).then(({ error }) => {
+      if (error) log(`The website did not keep the credential: ${error}`);
+    });
+  }
 });
 // The sign-in window signs in to a service. One whose window is open in another process is shown there instead.
 // Here the connection's window is made, hidden, with the connection's storage, and connects; its reports go to the

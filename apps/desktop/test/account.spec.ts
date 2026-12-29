@@ -168,6 +168,20 @@ test('setup token can be configured before any session, stays masked, and ordina
   await expect(
     page.getByRole('heading', { name: 'fixture@example.invalid', exact: true }),
   ).toBeVisible();
+  // The workspace's window says it too, wide or narrow, without the settings being opened.
+  await page.getByRole('button', { name: '会话', exact: true }).click();
+  const label = page.getByRole('button', { name: /^Claude 账号：fixture@example\.invalid/ });
+  await expect(label.filter({ visible: true })).toHaveCount(1);
+  await page.screenshot({ path: resolve(screenshots, 'claude-account-label.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(label.filter({ visible: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '展开会话列表', exact: true }).click();
+  await expect(label.filter({ visible: true })).toHaveCount(1);
+  await page.screenshot({ path: resolve(screenshots, 'claude-account-label-narrow.png') });
+  await label.filter({ visible: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'fixture@example.invalid', exact: true }),
+  ).toBeVisible();
   expect(received.filter((item) => item.type === 'account.code').map((item) => item.code)).toEqual([
     'generated#fixture-state',
     'code#fixture-state',

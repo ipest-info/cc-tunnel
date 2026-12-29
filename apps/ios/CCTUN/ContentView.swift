@@ -8,6 +8,9 @@ struct ContentView: View {
   @State private var pillOffsetY: CGFloat = 140
   @State private var dragDeltaY: CGFloat = 0
   @FocusState private var isTotpFocused: Bool
+  @State private var securing = false
+  @State private var securityPassword = ""
+  @State private var securityCode = ""
 
   private let bgDark = Color(red: 0.067, green: 0.082, blue: 0.110)
   private let cardDark = Color(red: 0.106, green: 0.129, blue: 0.169)
@@ -196,6 +199,11 @@ struct ContentView: View {
                 .font(.caption)
                 .foregroundColor(.white.opacity(0.65))
             }
+            if workspace.ready, let trouble = trouble(workspace) {
+              Text(trouble)
+                .font(.caption.weight(.semibold))
+                .foregroundColor(Color(red: 1.0, green: 0.45, blue: 0.45))
+            }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(14)
@@ -213,6 +221,12 @@ struct ContentView: View {
             .foregroundColor(.white.opacity(0.72))
         }
       }
+      if auth.workspaces.contains(where: { $0.own && $0.ready && $0.stored != true }) {
+        Toggle("把自建工作空间的服务凭据加密保存到网站，以后登录就能直接连接", isOn: $auth.keepCredential)
+          .font(.footnote)
+          .foregroundColor(.white.opacity(0.8))
+      }
+      if let secured = auth.secured { securityView(secured) }
       failure
       HStack {
         link("换一个账号") { auth.useAnotherAccount() }
@@ -221,6 +235,94 @@ struct ContentView: View {
           link("返回当前工作空间") { auth.backToUnlock() }
         }
       }
+    }
+    .task {
+      while !Task.isCancelled {
+        await auth.checkHealth()
+        try? await Task.sleep(nanoseconds: 30_000_000_000)
+      }
+    }
+  }
+
+  private func trouble(_ workspace: ConsoleWorkspace) -> String? {
+    switch auth.health[workspace.id] {
+    case .down: return "状态异常：工作空间没有正常运行，请稍后再试"
+    case .unreachable:
+      return workspace.own ? "状态异常：连不上你的服务器，请检查服务器和端口" : "状态异常：连不上工作空间，请检查网络"
+    default: return nil
+    }
+  }
+
+  // Two-step verification of the account. The authenticator app is on this device, so it takes the key, not a QR code.
+  @ViewBuilder private func securityView(_ secured: Bool) -> some View {
+    if secured {
+      Text("账号已绑定二次验证")
+        .font(.footnote)
+        .foregroundColor(.green.opacity(0.9))
+    } else if let setup = auth.setup {
+      Text("在验证器 App 中手动添加密钥，再填写 6 位动态码。10 分钟内有效。恢复码请单独保存，手机丢失时用它登录。")
+        .font(.footnote)
+        .foregroundColor(.white.opacity(0.8))
+      secret("密钥", setup.seed)
+      secret("一次性恢复码", setup.recovery)
+      labelled("6 位动态码") {
+        TextField("000000", text: $securityCode)
+          .keyboardType(.numberPad)
+          .textContentType(.oneTimeCode)
+      }
+      HStack {
+        link("取消") {
+          auth.cancelSecurity()
+          securing = false
+        }
+        Spacer()
+        link("确认绑定") {
+          let code = securityCode
+          securityCode = ""
+          Task { await auth.confirmSecurity(otp: code) }
+        }
+      }
+    } else if securing {
+      labelled("先输入登录密码") {
+        SecureField("网站的登录密码", text: $securityPassword)
+          .textContentType(.password)
+      }
+      HStack {
+        link("取消") {
+          securityPassword = ""
+          securing = false
+        }
+        Spacer()
+        link("下一步") {
+          let password = securityPassword
+          securityPassword = ""
+          Task { await auth.beginSecurity(password: password) }
+        }
+      }
+    } else {
+      HStack {
+        Text("账号还没有绑定二次验证")
+          .font(.footnote)
+          .foregroundColor(.white.opacity(0.65))
+        Spacer()
+        link("绑定二次验证") { securing = true }
+      }
+    }
+  }
+
+  private func secret(_ label: String, _ value: String) -> some View {
+    HStack(alignment: .top) {
+      VStack(alignment: .leading, spacing: 4) {
+        Text(label)
+          .font(.caption)
+          .foregroundColor(.white.opacity(0.65))
+        Text(value)
+          .font(.footnote.monospaced())
+          .foregroundColor(.white)
+          .textSelection(.enabled)
+      }
+      Spacer()
+      link("复制") { UIPasteboard.general.string = value }
     }
   }
 

@@ -1167,10 +1167,29 @@ export type Resources = {
       claudeKey: 'Claude 账号：使用 API key';
       stopped: '已停用，请先在网站续费或联系管理员';
       noAddress: '请先在网站「我的服务」填写服务地址';
+      down: '状态异常：工作空间没有正常运行，请稍后再试，或在网站「我的服务」查看';
+      unreachable: '状态异常：连不上工作空间，请检查网络，或在网站「我的服务」查看';
+      ownUnreachable: '状态异常：连不上你的服务器，请检查服务器是否运行、端口是否放行';
       none: '这个账号还没有工作空间，请先在网站「选购服务」购买。';
       back: '换一个账号';
       useToken: '用服务凭据连接';
       useAccount: '用账号登录';
+      keep: '把自建工作空间的服务凭据加密保存到网站，以后登录就能直接连接';
+      security: {
+        on: '账号已绑定二次验证';
+        off: '账号还没有绑定二次验证';
+        setUp: '绑定二次验证';
+        intro: '绑定后，每次登录都要输入动态码。请先输入登录密码。';
+        scan: '用验证器 App 扫码，或手动输入密钥，再填写 6 位动态码。10 分钟内有效。';
+        qr: '二次验证二维码';
+        key: '手动密钥';
+        recovery: '一次性恢复码，请单独保存。手机丢失时用它登录';
+        code: '6 位动态码';
+        next: '下一步';
+        confirm: '确认绑定';
+        wrongPassword: '登录密码不正确，请核对后重试。';
+        wrongCode: '动态码不正确或已过期，请重试。';
+      };
       error: {
         site: '请填写网站地址，例如 cctun.example.com。';
         unreachable: '连不上这个网站，请检查网站地址和网络。';
@@ -3681,6 +3700,8 @@ export type Resources = {
       accountUnnamed: '账号';
       simulation: '离线模拟';
       mute: '免打扰此会话';
+      claudeAccount: 'Claude 账号：{{name}}';
+      claudeSignedOut: 'Claude 未登录';
     };
     sessionActionsOf: '会话操作 · {{title}}';
     quota: {
@@ -6497,10 +6518,27 @@ export type Messages = {
   'connection:account.claudeKey': Record<string, never>;
   'connection:account.stopped': Record<string, never>;
   'connection:account.noAddress': Record<string, never>;
+  'connection:account.down': Record<string, never>;
+  'connection:account.unreachable': Record<string, never>;
+  'connection:account.ownUnreachable': Record<string, never>;
   'connection:account.none': Record<string, never>;
   'connection:account.back': Record<string, never>;
   'connection:account.useToken': Record<string, never>;
   'connection:account.useAccount': Record<string, never>;
+  'connection:account.keep': Record<string, never>;
+  'connection:account.security.on': Record<string, never>;
+  'connection:account.security.off': Record<string, never>;
+  'connection:account.security.setUp': Record<string, never>;
+  'connection:account.security.intro': Record<string, never>;
+  'connection:account.security.scan': Record<string, never>;
+  'connection:account.security.qr': Record<string, never>;
+  'connection:account.security.key': Record<string, never>;
+  'connection:account.security.recovery': Record<string, never>;
+  'connection:account.security.code': Record<string, never>;
+  'connection:account.security.next': Record<string, never>;
+  'connection:account.security.confirm': Record<string, never>;
+  'connection:account.security.wrongPassword': Record<string, never>;
+  'connection:account.security.wrongCode': Record<string, never>;
   'connection:account.error.site': Record<string, never>;
   'connection:account.error.unreachable': Record<string, never>;
   'connection:account.error.notConsole': Record<string, never>;
@@ -8123,6 +8161,8 @@ export type Messages = {
   'nav:bar.accountUnnamed': Record<string, never>;
   'nav:bar.simulation': Record<string, never>;
   'nav:bar.mute': Record<string, never>;
+  'nav:bar.claudeAccount': { name: Value };
+  'nav:bar.claudeSignedOut': Record<string, never>;
   'nav:sessionActionsOf': { title: Value };
   'nav:quota.signedOut': Record<string, never>;
   'nav:quota.afterSession': Record<string, never>;

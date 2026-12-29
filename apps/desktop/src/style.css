@@ -517,6 +517,63 @@ button.chip.danger:hover:not(:disabled) {
   width: auto;
   margin: 0;
 }
+.workspace-choices .workspace-trouble {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: normal;
+  color: var(--danger);
+}
+.workspace-trouble svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.account-security {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.account-security span {
+  flex: 1;
+}
+.account-security svg {
+  width: 16px;
+  height: 16px;
+}
+.account-security-form {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.account-security-form img {
+  align-self: center;
+  border-radius: 6px;
+  background: #fff;
+}
+.account-security-secret {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.account-security-secret span {
+  grid-column: 1 / -1;
+}
+.account-security-secret code {
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.account-security-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 .login-options {
   display: flex;
   gap: 20px;
@@ -643,6 +700,46 @@ html[data-platform='darwin'] .titlebar {
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
+}
+.claude-account-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.claude-account-label:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.claude-account-label svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.claude-account-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.claude-account-label small {
+  color: var(--faint);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+.claude-account-label.in-titlebar {
+  max-width: 260px;
+  height: 28px;
+  margin-right: 8px;
+  padding: 0 8px;
+}
+.claude-account-label.in-sidebar {
+  display: none;
 }
 .connection-status small {
   color: var(--faint);
@@ -4830,8 +4927,15 @@ dialog:modal {
     animation: settings-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .titlebar-menus,
+  .claude-account-label.in-titlebar,
   .connection-status small {
     display: none;
+  }
+  .claude-account-label.in-sidebar {
+    display: flex;
+    min-height: 36px;
+    margin: 0 12px 6px;
+    padding: 0 8px;
   }
   .connection-name {
     max-width: 120px;
