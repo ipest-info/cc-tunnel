@@ -27,11 +27,11 @@ curl -fsSL https://github.com/ipest-info/cc-tunnel/releases/latest/download/inst
 安装与服务端**同一版本**的 `cctun` 可以使用该版本的全部功能。脚本默认装最新的正式版；服务端是别的版本时，先指定版本再运行，例如：
 
 ```powershell
-$env:CCTUN_VERSION = '0.3.33.1'; irm https://github.com/ipest-info/cc-tunnel/releases/latest/download/install-cctun.ps1 | iex
+$env:CCTUN_VERSION = '0.3.33.2'; irm https://github.com/ipest-info/cc-tunnel/releases/latest/download/install-cctun.ps1 | iex
 ```
 
 ```bash
-curl -fsSL https://github.com/ipest-info/cc-tunnel/releases/latest/download/install-cctun.sh | CCTUN_VERSION=0.3.33.1 sh
+curl -fsSL https://github.com/ipest-info/cc-tunnel/releases/latest/download/install-cctun.sh | CCTUN_VERSION=0.3.33.2 sh
 ```
 
 两端协议不兼容时，`cctun` 会在连接时提示是否换成服务端的版本。设置 `CCTUN_DOWNLOAD_ONLY=1` 时，脚本只把校验过的包解压到当前目录，不安装。
