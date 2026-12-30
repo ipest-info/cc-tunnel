@@ -5,7 +5,7 @@
 1. 准备服务地址和凭据。命令行不能用网站账号登录：
    - 托管工作空间：在「我的服务 → 客户端参数」复制 `wss://…/ws` 地址，再点「获取连接凭据」。
    - 自建工作空间：在服务器上运行 `sudo cc-tunnel connection` 查看。
-2. 桌面端已自带 `cctun`。只用命令行时，在「客户端下载」选择对应系统和处理器的 CLI，核对校验值并解压，把启动器所在目录加入 PATH。
+2. 桌面端已自带 `cctun`。只用命令行时，在「客户端下载」选择对应系统和处理器的 CLI，核对校验值并解压。在解压出的文件夹里运行安装脚本，再打开新的终端窗口：Windows 运行 `powershell -ExecutionPolicy Bypass -File install.ps1`，macOS 和 Linux 运行 `./install.sh`。
 3. 在本机终端运行 `cctun login`，按提示输入地址和凭据。不要把凭据写进命令或脚本。
 4. 进入项目目录，运行 `cctun`。
 5. 首次使用要登录 Claude：先在桌面端[启动浏览器并核对出口 IP](README.md#browser)，保持窗口和桌面端打开。命令行不能启动这个浏览器。

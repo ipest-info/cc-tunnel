@@ -4,7 +4,7 @@
 
 Follow these steps once, from creating an account to the first message. After that, open the desktop app and choose your workspace.
 
-> Orange outlines mark the controls to use. The website is in Chinese, so its labels are given in both languages. Accounts, addresses and prices in the screenshots are examples.
+> Orange outlines mark the controls to use. Choose the language at the top right of the website. The screenshots show it in Chinese, so labels are given in both languages. Accounts, addresses and prices in the screenshots are examples.
 
 <a id="activate"></a>
 
@@ -12,7 +12,7 @@ Follow these steps once, from creating an account to the first message. After th
 
 ### Register
 
-Open the website and choose **Register (注册账号)**. Enter your email and a password of at least 12 characters, then the code sent to your email.
+Open the website and choose to sign up (免费注册). Enter your email and a password of at least 12 characters, then the code sent to your email.
 
 ![Enter the code from the email to finish registering](images/register.png)
 
@@ -24,7 +24,7 @@ Open **Shop (选购服务)** and choose a workspace:
 
 | Service | For | How it starts |
 | --- | --- | --- |
-| Hosted workspace (托管工作空间) | You do not want to run a server | Starts by itself once paid |
+| Managed workspace (托管工作空间) | You do not want to run a server | Starts by itself once paid |
 | Self-hosted workspace (自建工作空间) | You have a Linux server | After payment, run an install command on the server |
 
 ![Choose a workspace in the shop](images/shop.png)
@@ -33,14 +33,14 @@ Choose the network proxy in the same order. The workspace reaches Claude through
 
 ![Choose the proxy’s region and bandwidth and check the total](images/order.png)
 
-Payments come from your US dollar balance in **Wallet (我的钱包)**. If it is short, you only top up the difference. The page then follows the progress by itself. It takes longer when the proxy has to be purchased first.
+Payments come from your US dollar balance in **My wallet (我的钱包)**. If it is short, you only top up the difference. Where the website accepts USDT, you can also transfer USDT, submit the transaction hash and wait for it to be checked. The page then follows the progress by itself. It takes longer when the proxy has to be purchased first.
 
 If a reseller buys the service for you, you do not order or pay on the website. Go on with the next section.
 
 ### Self-hosted: install on your server
 
 1. Prepare a Linux server with Docker, preferably Ubuntu. Servers in mainland China cannot be used; the installer checks and stops there.
-2. In **My services (我的服务)**, get the install command (获取安装命令) and run it on the server. It is valid for 24 hours and can be run again after a failure.
+2. In **My services (我的服务)**, choose **Get install command (获取安装命令)** and run it on the server. It is valid for 24 hours and can be run again after a failure.
 3. Enter the domain and port when asked. A proxy chosen on the website is filled in. The installer tests the proxy before it installs anything.
 4. When asked whether to keep the connection details on the website, the default is yes. Signing in to the client then connects without a token. Answer `n` to keep them off the website.
 
@@ -50,13 +50,13 @@ If a reseller buys the service for you, you do not order or pay on the website. 
 
 ### Check that it is ready
 
-In **My services**, the workspace is ready when it shows **healthy (服务健康)**. Click its row to unfold the first steps. The row also shows its proxy, the Claude account and the connected clients.
+In **My services**, the workspace is ready when it shows **Healthy (服务健康)**. Click its row to unfold the first steps. The row also shows its proxy, the Claude account and the connected clients.
 
 ![My services: check the status and click the row for the steps](images/services.png)
 
 ## 1. Install the desktop app
 
-Open **Client downloads (客户端下载)**, choose the build for your system and processor, verify the checksum and install it. If it is already installed, make sure the versions match.
+Open **Downloads (客户端下载)**, choose the build for your system and processor, verify the checksum and install it. If it is already installed, keep it, and update only when the client says that the versions do not work together.
 
 ![Choose the build for your operating system and processor](images/desktop-download.png)
 
@@ -70,7 +70,7 @@ Open **Client downloads (客户端下载)**, choose the build for your system an
 
 ![Choose a workspace and check its proxy, Claude account and status](images/choose.png)
 
-The list shows each workspace’s proxy and Claude account, and the computers and browsers connected now, updated every 30 seconds. A workspace that does not work is marked in red with the reason. For a self-hosted one, check that the server is running and its port is open.
+With version 0.3.33.2 or later of the client and the workspace, the list shows each workspace’s proxy and Claude account, and the computers and browsers connected now, updated every 30 seconds. A workspace that does not work is marked in red with the reason. For a self-hosted one, check that the server is running and its port is open.
 
 > **A self-hosted workspace whose details were not kept** asks for its service token the first time. Run `sudo cc-tunnel connection` on the server to see it. Once connected, the token is kept on the website by default. You can untick this, or clear the token later in **My services**.
 
@@ -143,13 +143,13 @@ The desktop app, the official terminal, the web version and the phone app share 
 
 ## Later on
 
-- **Renewal**: the balance is charged the day before a service expires. Top up in time, or turn automatic renewal off in **My services**. A hosted workspace stops 3 days after it expires; its data is kept.
+- **Renewal**: the balance is charged the day before a service expires. Top up in time, or turn automatic renewal off in **My services**. A managed workspace usually keeps running for 3 days after it expires, then stops. Its data is kept, and it starts again after renewal.
 - **Changing the proxy**: choose another of your proxies in **My services**, then click **Start browser** again. A self-hosted workspace also needs the new install command, with the option that updates only the proxy.
 - **Claude sign-in expired**: start the browser and repeat steps 4 and 5.
 
 ## Connecting without the account
 
-Choose **Connect with a service token** on the sign-in page and enter the `wss://…/ws` address and the token. For a hosted workspace both are under **Client parameters (客户端参数)** in **My services**, after you verify your identity again.
+Choose **Connect with a service token** on the sign-in page and enter the `wss://…/ws` address and the token. For a managed workspace both are under **Client details (客户端参数)** in **My services**, after you verify your identity again.
 
 ![Copy the address, then get the token](images/parameters.png)
 
