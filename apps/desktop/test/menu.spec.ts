@@ -72,6 +72,8 @@ async function open(page: Page, here = false, more: Partial<Session> = {}) {
     .getByLabel('服务凭据', { exact: true })
     .fill('test-only-menu-token-with-enough-length');
   await page.getByRole('button', { name: '连接', exact: true }).click();
+  // The list is folded away once the window is signed in; looked for sooner, it is not there to open.
+  await expect(page.locator('.connection-status')).toBeVisible();
   const expand = page.getByRole('button', { name: '展开会话列表', exact: true });
   if (await expand.isVisible()) await expand.click();
   if (!here) await page.getByRole('button', { name: '展开其他设备的会话', exact: true }).click();
