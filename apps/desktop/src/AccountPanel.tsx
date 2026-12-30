@@ -49,7 +49,6 @@ export default function AccountPanel({
   disabled,
   error,
   refresh,
-  openTerminal,
   usageOnly = false,
   quotaUnavailable,
 }: {
@@ -61,7 +60,6 @@ export default function AccountPanel({
   disabled: boolean;
   error: string | null;
   refresh: () => void;
-  openTerminal?: () => Promise<void>;
   usageOnly?: boolean;
   quotaUnavailable?: string;
 }) {
@@ -83,6 +81,8 @@ export default function AccountPanel({
   const signedOut = state?.loggedIn === false;
   const usesToken = state?.authMethod === 'oauth_token';
   const apiKeyUsed = state?.use === 'api-key';
+  // Claude is signed in to from the window that goes out through the proxy: the computer's default browser does not.
+  const ownWindow = !!window.desktop && (workspace?.network === 'proxy' || !!client.state.ownProxy);
   // The plan's name as the service writes it (pro, max): shown capitalised, while the words around it stay as written.
   const plan = state?.subscriptionType ?? account?.subscriptionType;
   const [summary, setSummary] = useState<UsageSummary | null>(null);
@@ -154,7 +154,6 @@ export default function AccountPanel({
               : undefined
           }
           account={state}
-          openTerminal={openTerminal}
           connected={client.state.status === 'connected'}
           check={() => client.request({ type: 'account.status' })}
         />
@@ -356,26 +355,28 @@ export default function AccountPanel({
               {state.login.method === 'setup-token' && <p>{t('account:login.generating')}</p>}
               <p>
                 <strong>1</strong>
-                {t('account:login.openStep')}
+                {t(ownWindow ? 'account:login.copyStep' : 'account:login.openStep')}
               </p>
               <div className="account-login-actions">
+                {!ownWindow && (
+                  <button
+                    type="button"
+                    className="button primary"
+                    onClick={() => {
+                      if (window.desktop)
+                        void window.desktop
+                          .openExternal(state.login!.url)
+                          .catch(() => setFailure(t('account:login.openFailed')));
+                      else window.open(state.login!.url, '_blank', 'noopener');
+                    }}
+                  >
+                    <ExternalLink />
+                    {t('account:login.open')}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="button primary"
-                  onClick={() => {
-                    if (window.desktop)
-                      void window.desktop
-                        .openExternal(state.login!.url)
-                        .catch(() => setFailure(t('account:login.openFailed')));
-                    else window.open(state.login!.url, '_blank', 'noopener');
-                  }}
-                >
-                  <ExternalLink />
-                  {t('account:login.open')}
-                </button>
-                <button
-                  type="button"
-                  className="button secondary"
+                  className={`button ${ownWindow ? 'primary' : 'secondary'}`}
                   onClick={() => {
                     void copyText(state.login!.url).then(
                       () => {

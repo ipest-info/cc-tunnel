@@ -4,7 +4,7 @@
 
 Follow these steps once, from creating an account to the first message. After that, open the desktop app and choose your workspace.
 
-> Orange outlines mark the controls to use. Choose the language at the top right of the website. The screenshots show it in Chinese, so labels are given in both languages. Accounts, addresses and prices in the screenshots are examples.
+> Orange outlines mark the controls to use. Choose the language at the top right of the website. The screenshots were taken from the running website and client in Chinese, so the website’s labels are given in both languages. Accounts, addresses and prices in the screenshots are examples.
 
 <a id="activate"></a>
 
@@ -68,17 +68,30 @@ Open **Downloads (客户端下载)**, choose the build for your system and proce
 
 2. Click your workspace. With **remember this workspace** ticked, the next connection needs no sign-in. Untick it on a shared computer.
 
-![Choose a workspace and check its proxy, Claude account and status](images/choose.png)
+![Choose a workspace and check its proxy and status](images/choose.png)
 
 With version 0.3.33.2 or later of the client and the workspace, the list shows each workspace’s proxy and Claude account, and the computers and browsers connected now, updated every 30 seconds. A workspace that does not work is marked in red with the reason. For a self-hosted one, check that the server is running and its port is open.
 
-> **A self-hosted workspace whose details were not kept** asks for its service token the first time. Run `sudo cc-tunnel connection` on the server to see it. Once connected, the token is kept on the website by default. You can untick this, or clear the token later in **My services**.
+3. The first connection to a managed workspace opens **Settings → Account and quota**. If it does not, click **Claude signed out** in the title bar.
 
-3. The first connection opens **Settings → Account and quota**. If it does not, open it from the settings menu at the lower left.
+### Self-hosted: the first connection
+
+A workspace whose connection details are kept on the website connects with one click. Otherwise it asks for its service token once:
+
+![Choose the self-hosted workspace](images/choose-own.png)
+
+1. Click the workspace. The connection page opens with the address filled in.
+2. Run `sudo cc-tunnel connection` on the server to see the token, enter it and click **Connect**. For a self-signed certificate, enter its fingerprint too. Leave it empty with a certificate of your own domain.
+
+![Enter the service token and connect](images/connect-own.png)
+
+The token is then kept encrypted on the website by default. Untick this below the list of workspaces, or clear the token later in **My services**.
 
 ### Set up two-step verification
 
-Your password opens all of your workspaces, so two-step verification is recommended. Start it below the list of workspaces, or in the website’s **Profile (个人中心)**. Enter your password, scan the code with an authenticator app, keep the recovery code somewhere safe, and enter the 6-digit code.
+Your password opens all of your workspaces, so two-step verification is recommended. Start it below the list of workspaces, or in the website’s **Profile (个人中心)**. Enter your password, scan the code with an authenticator app, keep the recovery code somewhere safe, then enter the 6-digit code and click **Turn on**.
+
+![Scan the code and enter the 6 digits](images/two-step.png)
 
 ---
 
@@ -89,9 +102,13 @@ Your password opens all of your workspaces, so two-step verification is recommen
 1. Install [Google Chrome](https://www.google.com/chrome/) on your own computer. Microsoft Edge is used where Chrome is missing.
 2. In CC Tunnel open **Settings → Account and quota** and click **Start browser**. A separate window opens and uses the active workspace proxy and its credentials. There is nothing to fill in, and your everyday browser is not affected.
 3. Four pages open: three checks ([ip.net.coffee](https://ip.net.coffee/claude/), [ping0.cc](https://ping0.cc/), [fuck-claude.com](https://fuck-claude.com/zh/)) and the [Claude sign-in page](https://claude.ai/login). Look at the checks first: they must show the proxy’s IP, not that of your own network. Otherwise stop, and do not sign in to Claude.
-4. **Keep the window open.** Return to CC Tunnel, check the confirmation box and test workspace connectivity.
+4. **Keep the window open.** Return to CC Tunnel, tick **Exit IP is correct, window still open**, then click **Test connection**. “HTTP 404” is fine: any HTTP response shows that the workspace reaches the network.
 
-![Start the browser and look at the three check pages](images/browser.png)
+![Start the browser, confirm the IP, then test the connection](images/browser.png)
+
+**A self-hosted workspace** shows **Start sign-in browser** instead. The proxy’s address and account are filled in; enter its password and click **Start browser**. For a proxy bought on the website, the password is under **My services → Proxy details (我的服务 → 代理详情)**. A proxy without a password does not show this.
+
+![Self-hosted: enter the proxy password and start the browser](images/browser-own.png)
 
 **Keep CC Tunnel running meanwhile.** When it quits, this window goes offline instead of using your own network. Open and connect CC Tunnel again, then click Start browser once more. Do the same after the workspace proxy changes.
 
@@ -99,53 +116,59 @@ If the browser does not start, the reason is shown beside the button. For reject
 
 <a id="authorize"></a>
 
-## 4. Authorize from CC Tunnel
+## 4. Sign in to Claude
 
-Click **Open official terminal**. Follow the first sign-in prompt or enter `/login` inside Claude Code. Keep this `cctun` terminal and the browser from step 3 open.
+Stay in **Settings → Account and quota** and scroll to the card that says you are signed out. Choose one of two ways. Both are done in the desktop app, without a terminal.
 
-![Open the official terminal after checking the exit IP](images/terminal.png)
+![Choose Sign in, or Sign in with a setup token](images/claude-login.png)
 
-### Select the login method
+### Sign in (recommended)
 
-At `Select login method`, use the arrow keys to highlight **1. Claude account with subscription** (Individual, Team or Enterprise) and press **Enter**. Do not select Console API billing for a subscription.
+1. Click **Sign in**, then **Copy link**.
 
-![Select the login method](images/login-method.png)
+![Copy the link, then paste the code from the authorization page](images/claude-link.png)
 
-### Terminal → browser: copy the authorization URL
+2. Paste the link into the address bar of the **browser started in step 3** and press **Enter**. Your everyday browser does not go through the workspace proxy. Client 0.3.33.1 also has a button that opens the authorization page in your everyday browser: do not use it.
+3. Sign in to your own Claude account, check the account and organization, and authorize. On the **Authentication code** page, click **Copy code**. Copy the code, not the URL in the address bar.
 
-At `c to copy`, press lowercase **`c`** in the terminal. If the clipboard did not update, copy the complete URL manually, including all query parameters. Paste it into the address bar of the **browser started in step 3**, press **Enter** and sign in to your own Claude account, even if another browser opened automatically. Do not use the redacted example URL.
+![Click Copy code in the browser](images/login-code.png)
 
-![Terminal → browser: copy the authorization URL](images/login-url.png)
+4. Return to CC Tunnel, paste the code into the second box and click **Finish signing in**.
 
-### Browser: copy the authentication code
+### Sign in with a setup token
 
-Check your account and organization, then authorize. On the **Authentication code** page, click **Copy code** to copy the entire one-time code, not the URL in the address bar.
+- **Without a token yet**: click **Generate a setup token**, then copy the link, authorize in the browser from step 3 and paste the code as above. The token is saved and used by itself.
+- **With a token**: paste the one that starts with `sk-ant-oat` and click **Save and use**.
 
-![Browser: copy the authentication code](images/login-code.png)
+![Generate a setup token or paste one](images/setup-token.png)
 
-### Browser → original terminal: paste the code
+The token stays in your workspace. It may not show account details or the full quota, and has to be replaced once it expires or is revoked.
 
-Return to the **same `cctun` terminal** that generated the link. Paste the code after **`>`** under `Paste code here if prompted` and press **Enter**. Do not start a new terminal or paste it into the website. Skip manual entry if the terminal already reports success.
+> Never share the link, the code, the token or an unredacted screenshot. If a link or code expires, cancel and start again with a new pair.
 
-![Browser → original terminal: paste the code](images/login-paste.png)
+### Check that you are signed in
 
-> Never share the URL or code. If either expires, restart `/login` and use the new pair.
+The card and the title bar show your account, and the workspace setup says that you are signed in, with the organization. If not, click **Check again**.
 
-## 5. Verify and start work
+![Check the account in the title bar and the sign-in state](images/verified.png)
 
-1. After the terminal reports success, return to **Settings → Account and quota** and click **Check again** on the right. The left side must show that you are signed in, with the expected organization. If it is still pending, check the original terminal for a code prompt.
+## 5. Add a project and send the first message
 
-![Check again and verify the signed-in organization](images/verified.png)
+1. Go back to the sessions with the icon at the upper left. Click **+** beside **Projects** and choose a folder on your computer.
 
-2. Start a session in your project folder and send “Reply only with OK”. A reply confirms that you can start work. This may use a little quota.
+![Add a project with the plus, then start a session](images/add-project.png)
 
-The desktop app, the official terminal, the web version and the phone app share the Claude account of this workspace, so you authorize it once. The title bar then always shows the account and plan in use.
+2. Click **New session** and send “Reply only with OK”. A reply confirms that you can start work. This may use a little quota.
+
+![A reply: the setup is complete](images/first-message.png)
+
+The desktop app, the web version, the phone app and the command line share the Claude account of this workspace, so you sign in once.
 
 ## Later on
 
 - **Renewal**: the balance is charged the day before a service expires. Top up in time, or turn automatic renewal off in **My services**. A managed workspace usually keeps running for 3 days after it expires, then stops. Its data is kept, and it starts again after renewal.
 - **Changing the proxy**: choose another of your proxies in **My services**, then click **Start browser** again. A self-hosted workspace also needs the new install command, with the option that updates only the proxy.
-- **Claude sign-in expired**: start the browser and repeat steps 4 and 5.
+- **Claude sign-in expired**: start the browser and repeat step 4.
 
 ## Connecting without the account
 

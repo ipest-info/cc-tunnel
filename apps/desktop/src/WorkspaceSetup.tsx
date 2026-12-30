@@ -1,49 +1,7 @@
 import { useState } from 'react';
-import {
-  ExternalLink,
-  RefreshCw,
-  SquareTerminal,
-  Globe,
-  CheckCircle2,
-  Circle,
-  AlertCircle,
-} from 'lucide-react';
+import { ExternalLink, RefreshCw, Globe, CheckCircle2, Circle, AlertCircle } from 'lucide-react';
 import type { AccountState, Workspace, WorkspaceNetwork } from '@cc-tunnel/protocol';
 import { localeOf, useT } from './i18n.ts';
-import { Picture } from './Picture.tsx';
-
-// Use the same redacted images as the offline guide. Server-only builds omit the
-// desktop toolkit, so the instructions must also work without these assets.
-const loginImages = import.meta.glob<string>(
-  '../../../docs/client-guides/guide/images/login-*.png',
-  { eager: true, query: '?url', import: 'default' },
-);
-
-function TerminalLoginGuide() {
-  const t = useT();
-  const steps = [
-    ['method', t('account:setup.loginMethod')],
-    ['url', t('account:setup.loginUrl')],
-    ['code', t('account:setup.loginCode')],
-    ['paste', t('account:setup.loginPaste')],
-  ];
-  return (
-    <details className="terminal-login-guide">
-      <summary>{t('account:setup.loginGuide')}</summary>
-      {steps.map(([name, text], index) => {
-        const src = loginImages[`../../../docs/client-guides/guide/images/login-${name}.png`];
-        return (
-          <figure key={name}>
-            <figcaption>
-              {index + 1}. {text}
-            </figcaption>
-            {src && <Picture src={src} alt={text} loading="lazy" />}
-          </figure>
-        );
-      })}
-    </details>
-  );
-}
 
 type BrowserStart = NonNullable<Window['desktop']>['openWorkspaceBrowser'];
 
@@ -52,7 +10,6 @@ export function WorkspaceSetup({
   workspace,
   account,
   connected,
-  openTerminal,
   check,
   probe,
   startBrowser = window.desktop?.openWorkspaceBrowser,
@@ -60,7 +17,6 @@ export function WorkspaceSetup({
   workspace: Workspace;
   account: AccountState | null;
   connected: boolean;
-  openTerminal?: () => Promise<void>;
   check: () => Promise<unknown>;
   probe?: () => Promise<WorkspaceNetwork>;
   startBrowser?: BrowserStart;
@@ -85,15 +41,15 @@ export function WorkspaceSetup({
   const authorized = signedIn || usingKey;
   const failed =
     network?.status === 'failed' || (network?.status === 'reachable' && network.http === 407);
-  async function perform(action: () => Promise<unknown>, error: string, checking = false) {
+  async function checkAccount() {
     setBusy(true);
     setFailure('');
     try {
-      await action();
-      if (checking) setUnknown(false);
+      await check();
+      setUnknown(false);
     } catch {
-      if (checking) setUnknown(true);
-      setFailure(error);
+      setUnknown(true);
+      setFailure(t('account:setup.failed'));
     } finally {
       setBusy(false);
     }
@@ -232,25 +188,8 @@ export function WorkspaceSetup({
             {badge(!!authorized)}
             {t('account:setup.signIn')}
           </strong>
-          <>
-            <p>{t('account:setup.instructions')}</p>
-            {openTerminal && (
-              <button
-                type="button"
-                className="button secondary"
-                disabled={busy || !connected}
-                onClick={() => void perform(openTerminal, t('account:setup.terminalFailed'))}
-              >
-                <SquareTerminal />
-                {t('account:setup.openTerminal')}
-              </button>
-            )}
-            <TerminalLoginGuide />
-            <details>
-              <summary>{t('account:setup.verify')}</summary>
-              <p>{t('account:setup.finish')}</p>
-            </details>
-          </>
+          <p>{t('account:setup.instructions')}</p>
+          <p>{t('account:setup.finish')}</p>
         </li>
       </ol>
       <div className="workspace-check">
@@ -271,7 +210,7 @@ export function WorkspaceSetup({
           type="button"
           className="button primary"
           disabled={busy || !connected}
-          onClick={() => void perform(check, t('account:setup.failed'), true)}
+          onClick={() => void checkAccount()}
         >
           <RefreshCw />
           {t('account:setup.check')}

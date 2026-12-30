@@ -284,20 +284,6 @@ for (const mode of ['terminal', 'api-key'] as const) {
   });
 }
 
-test('employee login screenshots enlarge without leaving the current step', async ({ page }) => {
-  await page.goto('/workspace-demo.html');
-  const guide = page.locator('.terminal-login-guide');
-  await guide.locator('summary').click();
-  const thumbnail = guide.locator('img').first();
-  await thumbnail.click();
-  const preview = page.getByRole('dialog').locator('img');
-  await expect(preview).toHaveAttribute('src', (await thumbnail.getAttribute('src'))!);
-  await page.keyboard.press('Escape');
-  await expect(preview).toHaveCount(0);
-  await expect(thumbnail).toBeVisible();
-  expect(page.context().pages()).toHaveLength(1);
-});
-
 test('employee preview separates network, profile and authorization without real credentials', async ({
   page,
 }) => {
@@ -310,7 +296,6 @@ test('employee preview separates network, profile and authorization without real
   await page.getByLabel('模拟网络场景').selectOption('auth');
   await button('测试出网').click();
   await expect(setup).toContainText('代理要求认证');
-  await expect(button('打开官方终端')).toBeEnabled();
   await page.getByLabel('模拟网络场景').selectOption('ok');
   await button('测试出网').click();
   await expect(setup).toContainText('HTTP 200');
@@ -321,19 +306,7 @@ test('employee preview separates network, profile and authorization without real
   await button('启动浏览器').click();
   await expect(setup).toContainText('浏览器已启动，请核对三个检测页面');
   await setup.getByRole('checkbox').check();
-  await button('打开官方终端').click();
-  const guide = setup.locator('.terminal-login-guide');
-  await guide.locator('summary').click();
-  await expect(guide.locator('img')).toHaveCount(4);
-  await guide
-    .locator('img')
-    .evaluateAll((images) =>
-      Promise.all(images.map((image) => (image as HTMLImageElement).decode())),
-    );
-  await expect(guide).toContainText(
-    /Claude account with subscription.*c to copy.*Copy code.*Paste code here if prompted/,
-  );
-  await expect(setup.getByText('回到桌面端，点击「重新检查」确认登录')).toBeVisible();
+  await expect(setup).toContainText(/普通登录.*Setup token 登录.*复制链接/);
   await expect(setup).toContainText('等待本人登录');
   await button('重新检查').click();
   await expect(setup).toContainText('账号已登录 · 示例团队');
@@ -442,4 +415,49 @@ test('the browser for a self-hosted service asks for the password of its proxy o
   ]);
   await page.setViewportSize({ width: 390, height: 780 });
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('a workspace behind a proxy offers only the link, never the everyday browser', async ({
+  page,
+}) => {
+  await page.goto('/workspace-demo.html');
+  for (const network of ['proxy', undefined]) {
+    await page.evaluate(async (network) => {
+      const load = (path: string) => import(/* @vite-ignore */ path);
+      const { createElement } = (await load('/@id/react')).default;
+      const { createRoot } = (await load('/@id/react-dom/client')).default;
+      const { default: Panel } = await load('/src/AccountPanel.tsx');
+      window.desktop = {} as never;
+      document.body.innerHTML = '<div id="panel"></div>';
+      createRoot(document.getElementById('panel')!).render(
+        createElement(Panel, {
+          client: {
+            state: {
+              status: 'connected',
+              adapter: 'claude-code',
+              workspace: network && { id: 'alice', mode: 'terminal', network },
+            },
+            fetch: async () => null,
+            request: async () => {},
+            subscribe: () => () => {},
+          },
+          account: {
+            loggedIn: false,
+            authMethod: 'none',
+            login: { url: 'https://claude.ai/oauth/authorize?test=fixture', method: 'browser' },
+          },
+          capabilities: null,
+          refreshing: false,
+          quota: null,
+          disabled: false,
+          error: null,
+          refresh: () => {},
+        }),
+      );
+    }, network);
+    await expect(page.getByRole('button', { name: '复制链接', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '打开授权页', exact: true })).toHaveCount(
+      network ? 0 : 1,
+    );
+  }
 });
