@@ -187,6 +187,8 @@ test("a terminal's turns fold as a chat's do, each once its CLI waits for the ne
 
   // Its answer comes a moment after the CLI waits for the next prompt, and it folds as well.
   let sequence = terminals.events.length;
+  // Each a little after the last, as from a real terminal: of two at the same moment, neither is known to follow.
+  let at = Date.now();
   const next = (payload: EventPayload) =>
     send({
       type: 'session.event',
@@ -194,7 +196,7 @@ test("a terminal's turns fold as a chat's do, each once its CLI waits for the ne
         sessionId: held.id,
         runId: terminal,
         sequence: ++sequence,
-        createdAt: new Date().toISOString(),
+        createdAt: new Date((at = Math.max(at + 1, Date.now()))).toISOString(),
         payload,
       },
     });
