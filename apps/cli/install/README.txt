@@ -15,7 +15,7 @@ cctun：在自己的终端里使用 CC Tunnel 服务端上的原版 Claude Code�
 图文教程
   见 guide/README.md（桌面版）和 guide/CLI.md（命令行）。
 
-cctun 的版本须与服务端相同。cctun upgrade 升级服务端，再把 cctun 换成与服务端相同的版本。
+cctun 提示与服务端版本不兼容时，运行 cctun upgrade：先升级服务端，再把 cctun 换成与服务端相同的版本。
 卸载：删除安装目录（Windows 为 %LOCALAPPDATA%\Programs\cctun，并从用户 PATH 去掉它；
 macOS、Linux 为 ~/.local/share/cctun 与 ~/.local/bin/cctun，以及 shell 配置文件里标着 # cctun 的一行）。设置与保存的登录在 %APPDATA%\cctun（Windows）、
 ~/Library/Application Support/cctun（macOS）或 ~/.config/cctun（Linux）。
@@ -40,8 +40,8 @@ Get started
 Illustrated guide
   See guide/README.en.md.
 
-cctun must be the same version as the server. cctun upgrade upgrades the server, then replaces cctun with the
-server's version.
+When cctun says that its version does not work with the server, run cctun upgrade: it upgrades the server,
+then replaces cctun with the server's version.
 Uninstall: delete the install folder (on Windows %LOCALAPPDATA%\Programs\cctun, and remove it from the user PATH;
 on macOS and Linux ~/.local/share/cctun and ~/.local/bin/cctun, and the line marked # cctun in the shell's
 configuration file). Settings and saved sign-ins are in %APPDATA%\cctun (Windows),

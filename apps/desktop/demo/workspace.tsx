@@ -10,13 +10,11 @@ function EmployeeDemo() {
   const [api, setApi] = useState(false);
   const [scenario, setScenario] = useState('ok');
   const [version, setVersion] = useState(0);
-  const [terminal, setTerminal] = useState(false);
   const [signed, setSigned] = useState(false);
   const [notice, setNotice] = useState('');
   function reset() {
     setVersion((v) => v + 1);
     setNotice('');
-    setTerminal(false);
     setSigned(false);
   }
   return (
@@ -98,18 +96,12 @@ function EmployeeDemo() {
                 }
           }
           startBrowser={async () => (scenario === 'auth' ? 'proxyAuth' : 'opened')}
-          openTerminal={async () => {
-            setTerminal(true);
-            setNotice('已模拟打开官方终端并完成本人授权。点击「重新检查」获取模拟登录结果。');
-          }}
           check={async () => {
-            setSigned(terminal);
+            setSigned(!api);
             setNotice(
               api
                 ? '已模拟选择个人 API key。没有发起计费请求。'
-                : terminal
-                  ? '登录状态已更新。实际使用时请核对组织，再自行验证模型。'
-                  : '请先确认浏览器网络，再打开官方终端。',
+                : '已模拟完成本人授权。实际使用时请核对组织，再自行验证模型。',
             );
           }}
         />

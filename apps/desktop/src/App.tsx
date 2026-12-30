@@ -2847,30 +2847,6 @@ export function App({
             <AccountPanel
               client={client}
               usageOnly={!!browser}
-              openTerminal={
-                window.desktop?.openInCctun
-                  ? async () => {
-                      const setupTitle = t('account:setup.session');
-                      let session = client.state.sessions.find(
-                        (item) =>
-                          item.device?.id === client.state.serverDeviceId &&
-                          item.title === setupTitle &&
-                          !item.activeRun,
-                      );
-                      if (!session) {
-                        const response = await client.request({
-                          type: 'server.session.create',
-                          title: setupTitle,
-                        });
-                        session = client.state.sessions.find(
-                          (item) => item.id === response.sessionId,
-                        );
-                      }
-                      if (!session) throw new Error(t('account:setup.terminalFailed'));
-                      await openInCctun(session);
-                    }
-                  : undefined
-              }
               quotaUnavailable={
                 inBrowser && !state.sessions.length ? t('nav:quota.afterSession') : undefined
               }

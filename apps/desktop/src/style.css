@@ -6201,10 +6201,6 @@ dialog:has(.cctun-dialog) {
   cursor: pointer;
   color: var(--accent-strong);
 }
-.terminal-login-guide figure {
-  margin: 14px 0;
-  line-height: 1.6;
-}
 .workspace-setup .muted {
   color: var(--muted);
   font-size: 12px;
