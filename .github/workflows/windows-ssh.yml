@@ -25,8 +25,12 @@ concurrency:
   group: windows-ssh-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  runners:
+    uses: ./.github/workflows/runners.yml
+    secrets: inherit
   device:
-    runs-on: windows-2022
+    needs: runners
+    runs-on: ${{ fromJSON(needs.runners.outputs.windows) }}
     # About 5 minutes, of which the tests take 2.
     timeout-minutes: 12
     strategy:
@@ -38,8 +42,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
       - uses: actions/cache@v6
+        if: runner.environment != 'self-hosted'
         with:
           path: .tools
           key: windows-ssh-${{ hashFiles('scripts/prepare-windows.ps1') }}

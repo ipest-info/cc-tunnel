@@ -1,4 +1,5 @@
-# Builds the release files on GitHub's machines instead of a maintainer's own: the Windows installer, the
+# Builds the release files, on a machine of the maintainer where one is online and else on GitHub's (see
+# runners.yml): the Windows installer, the
 # macOS and Linux packages, the terminal client cctun and the server bundle, each client started as a check. This is where a release
 # is built: the release script names its draft in `release`, and the files are attached to it with their
 # hashes. Nothing is signed with a certificate. Otherwise the files are kept with the run for 3 days; it
@@ -13,10 +14,10 @@ on:
         description: Tag of a draft release to attach the files to. Left empty, they stay with the run.
         default: ''
       mac:
-        description: Where the package for Apple silicon is built. GitHub's own machines are often all taken.
+        description: Where the package for Apple silicon is built. auto takes the own Mac if it is online, else GitHub's.
         type: choice
-        options: [self-hosted, macos-15]
-        default: self-hosted
+        options: [auto, self-hosted, macos-15]
+        default: auto
   pull_request:
     paths:
       - .github/workflows/package.yml
@@ -36,8 +37,12 @@ concurrency:
 # The steps that download Electron and the packaging tools are tried a second time after a minute: those
 # downloads now and then time out.
 jobs:
+  runners:
+    uses: ./.github/workflows/runners.yml
+    secrets: inherit
   ios:
     uses: ./.github/workflows/ios.yml
+    secrets: inherit
   # The server image of the release, for amd64 and arm64 (see images.yml). It is built once every client is: an
   # image tag is never moved once pushed, so a release whose clients failed must not leave one behind, or trying
   # again after a fix would stop at the tag of the commit before.
@@ -45,23 +50,26 @@ jobs:
     if: inputs.release != ''
     needs: [windows, macos, linux, cli-linux-arm64, server, ios]
     uses: ./.github/workflows/images.yml
+    secrets: inherit
     permissions:
       contents: read
       packages: write
     with:
       tag: ${{ inputs.release }}
   windows:
-    runs-on: windows-2022
+    needs: runners
+    runs-on: ${{ fromJSON(needs.runners.outputs.windows) }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
       # Electron and the packaging tools, kept from one run to the next: they are fetched from release pages
       # that now and then time out, and change only with the versions the lock file names.
       - uses: actions/cache@v6
+        if: runner.environment != 'self-hosted'
         with:
           path: |
             ~/AppData/Local/electron/Cache
@@ -109,29 +117,26 @@ jobs:
           retention-days: 3
   # One package for each kind of Mac, each built and started on a machine of its own kind. The picture is of
   # the window as the system draws it there.
-  # The maintainer's own Mac takes part only in runs that a maintainer has started. This repository is public, and a
-  # pull request runs whatever code it brings, so those stay on GitHub's machines. On that Mac nothing of its user is
-  # touched or published: no picture of the screen, no caches, no installation outside the job's folders.
+  # On a Mac of the maintainer nothing of its user is touched or published: no picture of the screen, no caches, no
+  # installation outside the job's folders. The code of a fork never gets there (see runners.yml).
   macos:
+    needs: runners
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ${{ github.event_name == 'workflow_dispatch' && inputs.mac == 'self-hosted' && 'self-hosted' || 'macos-15' }}
-            arch: arm64
-          - { runner: macos-15-intel, arch: x64 }
-    runs-on: ${{ matrix.runner == 'self-hosted' && fromJSON('["self-hosted", "macOS", "ARM64"]') || matrix.runner }}
+        arch: [arm64, x64]
+    runs-on: ${{ fromJSON(matrix.arch == 'x64' && needs.runners.outputs.mac-intel || inputs.mac == 'self-hosted' && '["self-hosted", "macOS", "ARM64"]' || inputs.mac == 'macos-15' && '"macos-15"' || needs.runners.outputs.mac) }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: ${{ matrix.runner != 'self-hosted' && 'npm' || '' }}
+          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
       # Electron and the packaging tools, kept from one run to the next: they are fetched from release pages
       # that now and then time out, and change only with the versions the lock file names.
       - uses: actions/cache@v6
-        if: matrix.runner != 'self-hosted'
+        if: runner.environment != 'self-hosted'
         with:
           path: |
             ~/AppData/Local/electron/Cache
@@ -148,9 +153,9 @@ jobs:
       - run: npm run package:macos -- --${{ matrix.arch }} || (sleep 60 && npm run package:macos -- --${{ matrix.arch }})
         shell: bash
         env:
-          SMOKE_SCREENSHOT: ${{ matrix.runner != 'self-hosted' && format('artifacts/macos/window-{0}.png', matrix.arch) || '' }}
+          SMOKE_SCREENSHOT: ${{ runner.environment != 'self-hosted' && format('artifacts/macos/window-{0}.png', matrix.arch) || '' }}
       # Started again from the Applications folder, where a user keeps it: there the cctun it carries becomes the user's.
-      - if: matrix.runner != 'self-hosted'
+      - if: runner.environment != 'self-hosted'
         run: |
           app=(artifacts/macos/mac*/"CC Tunnel.app")
           ditto "${app[0]}" "/Applications/CC Tunnel.app"
@@ -180,7 +185,7 @@ jobs:
           retention-days: 3
       # By itself, so that it can be looked at without fetching the package.
       - uses: actions/upload-artifact@v7
-        if: matrix.runner != 'self-hosted'
+        if: runner.environment != 'self-hosted'
         with:
           name: macos-${{ matrix.arch }}-window
           path: artifacts/macos/*.png
@@ -189,14 +194,15 @@ jobs:
   # The .deb, built and then installed the way a user installs it, and started from where it was installed:
   # that is where its sandbox and what it depends on are in place. A virtual screen stands in for a desktop.
   linux:
-    runs-on: ubuntu-24.04
+    needs: runners
+    runs-on: ${{ fromJSON(needs.runners.outputs.linux) }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
       # The runner's Ubuntu mirror now and then stops sending in the middle of a file, and apt would wait until the
       # job times out: a download that sends nothing for 30 seconds is dropped and tried again, from the next
       # mirror in the runner's list.
@@ -205,6 +211,7 @@ jobs:
       # Electron and the packaging tools, kept from one run to the next: they are fetched from release pages
       # that now and then time out, and change only with the versions the lock file names.
       - uses: actions/cache@v6
+        if: runner.environment != 'self-hosted'
         with:
           path: |
             ~/AppData/Local/electron/Cache
@@ -248,14 +255,15 @@ jobs:
           retention-days: 3
   # cctun for Linux on arm64, such as an ARM server or a Raspberry Pi: there is no desktop package for it.
   cli-linux-arm64:
-    runs-on: ubuntu-24.04-arm
+    needs: runners
+    runs-on: ${{ fromJSON(needs.runners.outputs.linux-arm) }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
@@ -268,7 +276,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   server:
-    runs-on: ubuntu-24.04
+    needs: runners
+    runs-on: ${{ fromJSON(needs.runners.outputs.linux) }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -293,8 +302,8 @@ jobs:
   # write to the repository.
   attach:
     if: inputs.release != ''
-    needs: [windows, macos, linux, cli-linux-arm64, server, ios, images]
-    runs-on: ubuntu-24.04
+    needs: [runners, windows, macos, linux, cli-linux-arm64, server, ios, images]
+    runs-on: ${{ fromJSON(needs.runners.outputs.linux) }}
     timeout-minutes: 10
     permissions:
       contents: write

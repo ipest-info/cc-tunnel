@@ -102,3 +102,15 @@ git diff --check
 ```
 
 `npm run check` 检查的是 Git 索引，新增文件要先暂存。它只识别少数秘密特征。涉及界面行为时按上表验证，首次使用先 `npm run setup:desktop`，并安装 Playwright 浏览器或设置 `PLAYWRIGHT_CHANNEL=chrome`。记录测试范围、跳过项和失败原因，分别说明模拟服务与真实 Claude 的验证结果。提交前在本地定位可复现的失败，需要其他系统时先取得对应环境，不靠反复推送调试。
+
+## 自建 runner
+
+所有工作流先由 `.github/workflows/runners.yml` 选择机器：自建 runner 在线时使用它，否则使用 GitHub 的机器。
+
+1. 在仓库的 Settings → Actions → Runners 添加自建 runner，保留默认标签（`self-hosted`、系统和架构）。装有 Xcode 的 Mac 另加标签 `xcode`，才会用来编译 iOS。
+2. 创建 fine-grained personal access token，只选这个仓库，权限只给 Administration: Read-only。
+3. 在 Settings → Secrets and variables → Actions 新建 secret `RUNNERS_TOKEN`，填入这个 token。没有设置或已过期时，全部使用 GitHub 的机器。
+
+- 来自 fork 的 PR 拿不到 secret，它的代码不会在自建 runner 上运行。请不要绕过这个限制。
+- 正在忙的自建 runner 也算在线，任务会排队等它。
+- Linux 和 Windows 的任务会安装软件包、修改系统设置并使用 Docker，请使用专用机器或虚拟机。Linux 需要免密 `sudo` 和 Docker。不要使用运行后台或工作空间的服务器。
