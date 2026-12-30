@@ -1,0 +1,65 @@
+# Chooses the machines for the other workflows: one of the maintainer's own (self-hosted) where one is online, else
+# GitHub's. GitHub has no such fallback of its own, and a job sent to a machine that is not there waits for a day.
+#
+# Whether one is online is only told to a token that may read the repository's administration: a fine-grained personal
+# access token with "Administration: read", kept as the secret RUNNERS_TOKEN. Without it, or when the question fails,
+# everything runs on GitHub's machines. A pull request from a fork gets no secrets, so its code never reaches a
+# machine of the maintainer.
+name: runners
+on:
+  workflow_call:
+    outputs:
+      linux:
+        value: ${{ jobs.choose.outputs.linux }}
+      linux-arm:
+        value: ${{ jobs.choose.outputs.linux-arm }}
+      windows:
+        value: ${{ jobs.choose.outputs.windows }}
+      mac:
+        value: ${{ jobs.choose.outputs.mac }}
+      mac-intel:
+        value: ${{ jobs.choose.outputs.mac-intel }}
+      ios:
+        value: ${{ jobs.choose.outputs.ios }}
+permissions: {}
+jobs:
+  choose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      linux: ${{ steps.choose.outputs.linux }}
+      linux-arm: ${{ steps.choose.outputs.linux-arm }}
+      windows: ${{ steps.choose.outputs.windows }}
+      mac: ${{ steps.choose.outputs.mac }}
+      mac-intel: ${{ steps.choose.outputs.mac-intel }}
+      ios: ${{ steps.choose.outputs.ios }}
+    steps:
+      - id: choose
+        env:
+          GH_TOKEN: ${{ secrets.RUNNERS_TOKEN }}
+        run: |
+          online='[]'
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo 'No RUNNERS_TOKEN: using the machines of GitHub.'
+          elif ! online="$(timeout 60 gh api "repos/$GITHUB_REPOSITORY/actions/runners?per_page=100" \
+            --jq '[.runners[] | select(.status == "online") | [.labels[].name | ascii_downcase]]')"; then
+            echo '::warning::The list of own machines could not be read. Check RUNNERS_TOKEN. Using the machines of GitHub.'
+            online='[]'
+          fi
+          # A name for the output, GitHub's machine, and the labels that an own machine must have.
+          choose() {
+            local name="$1" hosted="$2" value
+            shift 2
+            value="$(jq -cn --argjson online "$online" --arg hosted "$hosted" \
+              'if any($online[]; ($ARGS.positional | map(ascii_downcase)) - . == []) then $ARGS.positional else $hosted end' \
+              --args self-hosted "$@")"
+            echo "$name=$value" | tee -a "$GITHUB_OUTPUT"
+          }
+          choose linux ubuntu-24.04 Linux X64
+          choose linux-arm ubuntu-24.04-arm Linux ARM64
+          choose windows windows-2022 Windows X64
+          choose mac macos-15 macOS ARM64
+          choose mac-intel macos-15-intel macOS X64
+          # Needs Xcode, which not every Mac has: give a Mac that has it the label xcode. An Intel Mac of GitHub
+          # builds the same arm64 app, and is more often free.
+          choose ios macos-15-intel macOS xcode

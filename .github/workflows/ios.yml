@@ -11,10 +11,12 @@ on:
 permissions:
   contents: read
 jobs:
+  runners:
+    uses: ./.github/workflows/runners.yml
+    secrets: inherit
   ipa:
-    # An Intel Mac builds the same arm64 app. GitHub has often had no arm64 Mac free, and cancels a job that waited
-    # 15 minutes for one.
-    runs-on: macos-15-intel
+    needs: runners
+    runs-on: ${{ fromJSON(needs.runners.outputs.ios) }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
