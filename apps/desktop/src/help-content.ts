@@ -226,6 +226,8 @@ const shapes: ArticleShape[] = [
         key: 'tip1',
         tone: 'tip',
       },
+      { kind: 'heading', id: 'site', since: '0.3.33.2', news: true },
+      { kind: 'list', key: 'siteList', since: '0.3.33.2' },
     ],
     related: ['how-it-works', 'approval', 'settings'],
   },
@@ -1098,7 +1100,8 @@ const shapes: ArticleShape[] = [
     ],
     related: ['quota', 'model-settings', 'conversation'],
   },
-  // Sources: settings-reference#askuserquestiontimeout, interactive-mode (continuing on its own once the quota is back)
+  // Sources: settings-reference#askuserquestiontimeout, settings-reference#autocontinueatusagelimit
+  // (continuing by itself once the quota is back; of a terminal's, interactive-mode)
   {
     id: 'unattended',
     group: 'settings',
@@ -1139,14 +1142,18 @@ const shapes: ArticleShape[] = [
       {
         kind: 'heading',
         id: 'limit',
+        since: '0.3.33.2',
+        news: true,
       },
       {
         kind: 'p',
         key: 'p3',
+        since: '0.3.33.2',
       },
       {
-        kind: 'prompts',
-        key: 'prompts2',
+        kind: 'list',
+        key: 'limitList',
+        since: '0.3.33.2',
       },
       {
         kind: 'p',

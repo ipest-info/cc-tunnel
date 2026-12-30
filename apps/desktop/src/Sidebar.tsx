@@ -36,6 +36,7 @@ import { AccountButton } from './TitleBar.tsx';
 import type { ClaudeAccountLabel } from './TitleBar.tsx';
 
 function activity(t: T, session: Session) {
+  if (!session.activeRun && session.usageLimit?.continues) return t('nav:activity.limit');
   if (!session.activeRun)
     return session.queued?.paused
       ? t('nav:activity.queuePaused')

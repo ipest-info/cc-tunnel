@@ -24,7 +24,7 @@ function EmployeeDemo() {
       <header>
         <div>
           <Terminal size={26} />
-          CCTUN <span>员工工作台</span>
+          CCTUN <span>工作空间</span>
           <b>交互演示</b>
         </div>
       </header>
@@ -45,7 +45,7 @@ function EmployeeDemo() {
         <p>所有操作均为模拟。无需提供真实账号、窗口信息或密钥。</p>
         <div className="demo-controls">
           <label>
-            员工与授权方式
+            账号与授权方式
             <select
               value={api ? 'api' : 'terminal'}
               onChange={(e) => {

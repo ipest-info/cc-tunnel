@@ -1,6 +1,6 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   FORCED_UPGRADE_SINCE,
@@ -34,13 +34,14 @@ import { mcpCommand } from './mcp.mjs';
 import { memoryCommand, sessionMemoryLine } from './memory.mjs';
 import { devicesCommand } from './devices.mjs';
 import { FIRST_UPGRADABLE, download, install } from './upgrade.mjs';
-import { EXIT, said } from './agent.mjs';
+import { EXIT, said, sameDirectory } from './agent.mjs';
 import { serveAcp } from './acp.mjs';
 import { failureText, t, useLanguage, wordsOf } from './i18n.mjs';
 import {
   answer,
   approve,
   deny,
+  limitOf,
   logs,
   mute,
   printTask,
@@ -75,13 +76,6 @@ const newer = (update) =>
       ? t('cli:update.manual', { version: update.latest })
       : undefined;
 
-// The session's project directory as the desktop client records it, compared without the case on Windows.
-const sameDirectory = (a, b) => {
-  const normal = (path) => resolve(path).replace(/[\\/]+$/, '');
-  return process.platform === 'win32'
-    ? normal(a).toLowerCase() === normal(b).toLowerCase()
-    : normal(a) === normal(b);
-};
 const newest = (sessions) => sessions.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 const when = (time) => {
   const date = new Date(time);
@@ -99,7 +93,7 @@ const using = (run) =>
     ? t('cli:using.window')
     : `${t(`cli:using.${['working', 'waiting'].includes(run.activity) ? run.activity : 'idle'}`)}${run.holder ? ` · ${run.holder}` : ''}`;
 const status = (session) =>
-  `${session.activeRun ? ` [${using(session.activeRun)}]` : ''}${session.muted ? ` ${dim(t('cli:sessions.muted'))}` : ''}`;
+  `${session.activeRun ? ` [${using(session.activeRun)}]` : ''}${session.usageLimit?.continues ? ` [${t('cli:sessions.limited')}]` : ''}${session.muted ? ` ${dim(t('cli:sessions.muted'))}` : ''}`;
 
 async function readSecret(prompt) {
   const input = process.stdin;
@@ -739,9 +733,11 @@ async function show(config, values, service, session, fresh) {
   };
   // Windows sends SIGHUP when the console window is closed, and waits a few seconds before ending the process. On
   // Linux and macOS the terminal is gone with the window, and writing to it or reading from it fails, at times
-  // before the signal arrives: that is the window closing too.
-  process.once('SIGHUP', close);
-  process.once('SIGTERM', close);
+  // before the signal arrives: that is the window closing too. The signal may come more than once, from the terminal
+  // program and again as the shell that started cctun ends: the later ones are taken too, or they would end cctun before
+  // the service has heard to end the terminal.
+  process.on('SIGHUP', close);
+  process.on('SIGTERM', close);
   for (const stream of [process.stdin, process.stdout]) stream.on('error', close);
   // A title of cctun's own, with the service's name in front where it has one.
   const named = (title) => (service.identity ? `${service.identity.name} · ${title}` : title);
@@ -1012,6 +1008,7 @@ function agentContext(config, values) {
       try {
         const service = await signIn(config, values, true, tunnel);
         made.add(service);
+        void service.closed.then(() => made.delete(service));
         return service;
       } catch (error) {
         throw Object.assign(error, { exit: error.exit ?? EXIT.connection });
@@ -1405,6 +1402,7 @@ export async function main(argv) {
                     ? 'background'
                     : 'running',
             ...(session.muted ? { muted: true } : {}),
+            ...limitOf(session),
             updated_at: session.updatedAt,
           })),
         )}\n`,

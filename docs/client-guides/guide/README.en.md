@@ -1,47 +1,86 @@
-# Employee guide · Desktop setup
+# User guide · Desktop
 
-[Web](WEB.md) · [CLI](CLI.md) (in Chinese)
+[Web](WEB.md) · [CLI](CLI.md) (in Chinese) · [简体中文](README.md) · [Already connected: start the browser](#browser)
+
+Follow these steps once, from creating an account to the first message. After that, open the desktop app and choose your workspace.
+
+> Orange outlines mark the controls to use. The website is in Chinese, so its labels are given in both languages. Accounts, addresses and prices in the screenshots are examples.
 
 <a id="activate"></a>
 
-## Activate your account and find your workspace
+## Before you start: get an account and a workspace
 
-Start in the company console, not on the Claude website. If you just received an invitation, open it within 24 hours, check the username and set a separate console password of at least 12 characters. Ask your administrator if no workspace appears.
+### Register
 
-![Check the username, choose a console password and activate](images/activate.png)
+Open the website and choose **Register (注册账号)**. Enter your email and a password of at least 12 characters, then the code sent to your email.
 
-Open **My services (我的服务)**. Each workspace has its own numbered guide. Use **Next** or select a step. Orange outlines in the screenshots mark the controls to use. `alice` and the addresses are examples. **Use the values from your own workspace.**
+![Enter the code from the email to finish registering](images/register.png)
 
-![Select your assigned workspace and Client parameters](images/find-workspace.png)
+If you received an invitation link, open it within 24 hours, set a password and activate the account (激活账号). Ask for a new link if it has expired or was used.
 
-- **Every employee**: follow steps 1–5. Each workspace is an independent CC Tunnel server; the desktop SDK and official Claude Code terminal share the Claude account you authorize in that workspace.
+### Choose a service
 
-![My workspaces: Client parameters is the primary action above the setup guide](images/workspace.png)
+Open **Shop (选购服务)** and choose a workspace:
+
+| Service | For | How it starts |
+| --- | --- | --- |
+| Hosted workspace (托管工作空间) | You do not want to run a server | Starts by itself once paid |
+| Self-hosted workspace (自建工作空间) | You have a Linux server | After payment, run an install command on the server |
+
+![Choose a workspace in the shop](images/shop.png)
+
+Choose the network proxy in the same order. The workspace reaches Claude through it. Buy one by region and bandwidth, or enter your own HTTP or HTTPS proxy.
+
+![Choose the proxy’s region and bandwidth and check the total](images/order.png)
+
+Payments come from your US dollar balance in **Wallet (我的钱包)**. If it is short, you only top up the difference. The page then follows the progress by itself. It takes longer when the proxy has to be purchased first.
+
+If a reseller buys the service for you, you do not order or pay on the website. Go on with the next section.
+
+### Self-hosted: install on your server
+
+1. Prepare a Linux server with Docker, preferably Ubuntu. Servers in mainland China cannot be used; the installer checks and stops there.
+2. In **My services (我的服务)**, get the install command (获取安装命令) and run it on the server. It is valid for 24 hours and can be run again after a failure.
+3. Enter the domain and port when asked. A proxy chosen on the website is filled in. The installer tests the proxy before it installs anything.
+4. When asked whether to keep the connection details on the website, the default is yes. Signing in to the client then connects without a token. Answer `n` to keep them off the website.
+
+![Copy the install command and run it on your own server](images/install.png)
+
+> The command may contain proxy credentials. Keep it as private as a password.
+
+### Check that it is ready
+
+In **My services**, the workspace is ready when it shows **healthy (服务健康)**. Click its row to unfold the first steps. The row also shows its proxy, the Claude account and the connected clients.
+
+![My services: check the status and click the row for the steps](images/services.png)
 
 ## 1. Install the desktop app
 
-1. Find your workspace ID and check that the service is healthy with no pending changes. Otherwise ask your administrator to resolve the issue and refresh status.
-2. Select **Client downloads (客户端下载)**, choose the desktop app for your OS and processor, verify the checksum, and install. Skip this if it is installed. Ask IT for the matching build if it is not published.
+Open **Client downloads (客户端下载)**, choose the build for your system and processor, verify the checksum and install it. If it is already installed, make sure the versions match.
 
-![Choose the desktop build for your operating system and processor](images/desktop-download.png)
+![Choose the build for your operating system and processor](images/desktop-download.png)
 
 ## 2. Sign in and choose your workspace
 
-1. Open CC Tunnel. Enter the address of the console (**网站地址**, needed only once), then your console email and password, and a code if two-step verification is on. Click **Sign in (登录)**.
+1. Open CC Tunnel. Enter the website’s address (needed only once), your email and password, and a code if two-step verification is on. Click **Sign in**.
 
 ![The sign-in form: website address, email and password](images/connect.png)
 
 2. Click your workspace. With **remember this workspace** ticked, the next connection needs no sign-in. Untick it on a shared computer.
 
-![Choose the workspace to connect to](images/choose.png)
+![Choose a workspace and check its proxy, Claude account and status](images/choose.png)
 
-Alternatively choose **Connect with a service credential (用服务凭据连接)** and enter the `wss://…/ws` address and the connection credential from **Client parameters (客户端参数)**. Never share the credential.
+The list shows each workspace’s proxy and Claude account, and the computers and browsers connected now, updated every 30 seconds. A workspace that does not work is marked in red with the reason. For a self-hosted one, check that the server is running and its port is open.
 
-![Copy the address and obtain the credential separately](images/parameters.png)
+> **A self-hosted workspace whose details were not kept** asks for its service token the first time. Run `sudo cc-tunnel connection` on the server to see it. Once connected, the token is kept on the website by default. You can untick this, or clear the token later in **My services**.
 
-3. Your first connection opens **Settings → Account and quota**. If needed, open this page manually from the lower-left settings menu. Verify the workspace ID and connection.
+3. The first connection opens **Settings → Account and quota**. If it does not, open it from the settings menu at the lower left.
 
-![Workspace setup: the connected workspace and client parameters](images/api-parameters.png)
+### Set up two-step verification
+
+Your password opens all of your workspaces, so two-step verification is recommended. Start it below the list of workspaces, or in the website’s **Profile (个人中心)**. Enter your password, scan the code with an authenticator app, keep the recovery code somewhere safe, and enter the 6-digit code.
+
+---
 
 <a id="browser"></a>
 
@@ -49,14 +88,14 @@ Alternatively choose **Connect with a service credential (用服务凭据连接)
 
 1. Install [Google Chrome](https://www.google.com/chrome/) on your own computer. Microsoft Edge is used where Chrome is missing.
 2. In CC Tunnel open **Settings → Account and quota** and click **Start browser**. A separate window opens and uses the active workspace proxy and its credentials. There is nothing to fill in, and your everyday browser is not affected.
-3. Four pages open: three checks ([ip.net.coffee](https://ip.net.coffee/claude/), [ping0.cc](https://ping0.cc/), [fuck-claude.com](https://fuck-claude.com/zh/)) and the [Claude sign-in page](https://claude.ai/login). Look at the checks first: they must show the proxy’s IP, not that of your own network. Stop and contact IT otherwise.
+3. Four pages open: three checks ([ip.net.coffee](https://ip.net.coffee/claude/), [ping0.cc](https://ping0.cc/), [fuck-claude.com](https://fuck-claude.com/zh/)) and the [Claude sign-in page](https://claude.ai/login). Look at the checks first: they must show the proxy’s IP, not that of your own network. Otherwise stop, and do not sign in to Claude.
 4. **Keep the window open.** Return to CC Tunnel, check the confirmation box and test workspace connectivity.
 
 ![Start the browser and look at the three check pages](images/browser.png)
 
 **Keep CC Tunnel running meanwhile.** When it quits, this window goes offline instead of using your own network. Open and connect CC Tunnel again, then click Start browser once more. Do the same after the workspace proxy changes.
 
-If the browser does not start, the reason is shown beside the button. Ask IT to update rejected proxy credentials. Never connect directly.
+If the browser does not start, the reason is shown beside the button. For rejected credentials, compare them with **My services → Proxy details (我的服务 → 代理详情)**, or ask your proxy provider. Never connect directly.
 
 <a id="authorize"></a>
 
@@ -86,7 +125,7 @@ Check your account and organization, then authorize. On the **Authentication cod
 
 ### Browser → original terminal: paste the code
 
-Return to the **same `cctun` terminal** that generated the link. Paste the code after **`>`** under `Paste code here if prompted` and press **Enter**. Do not start a new terminal or paste it into the console. Skip manual entry if the terminal already reports success.
+Return to the **same `cctun` terminal** that generated the link. Paste the code after **`>`** under `Paste code here if prompted` and press **Enter**. Do not start a new terminal or paste it into the website. Skip manual entry if the terminal already reports success.
 
 ![Browser → original terminal: paste the code](images/login-paste.png)
 
@@ -94,9 +133,24 @@ Return to the **same `cctun` terminal** that generated the link. Paste the code 
 
 ## 5. Verify and start work
 
-1. After the terminal reports success, return to **Settings → Account and quota** for the same workspace. Click **Check again** on the right and verify **Signed in to Claude** and the expected organization on the left. If still pending, check the original terminal for a code prompt. CLI-only users can run `/status` in Claude Code.
-2. Send “Reply only with OK” in the official terminal. This may consume quota. A reply confirms you can start work. The desktop SDK conversation and official terminal share the employee’s Claude account in this workspace.
+1. After the terminal reports success, return to **Settings → Account and quota** and click **Check again** on the right. The left side must show that you are signed in, with the expected organization. If it is still pending, check the original terminal for a code prompt.
 
 ![Check again and verify the signed-in organization](images/verified.png)
 
-Next time, connect to your existing workspace. If authorization expires, start the browser again and repeat steps 4–5. Share only the workspace ID, time and a redacted error when seeking help.
+2. Start a session in your project folder and send “Reply only with OK”. A reply confirms that you can start work. This may use a little quota.
+
+The desktop app, the official terminal, the web version and the phone app share the Claude account of this workspace, so you authorize it once. The title bar then always shows the account and plan in use.
+
+## Later on
+
+- **Renewal**: the balance is charged the day before a service expires. Top up in time, or turn automatic renewal off in **My services**. A hosted workspace stops 3 days after it expires; its data is kept.
+- **Changing the proxy**: choose another of your proxies in **My services**, then click **Start browser** again. A self-hosted workspace also needs the new install command, with the option that updates only the proxy.
+- **Claude sign-in expired**: start the browser and repeat steps 4 and 5.
+
+## Connecting without the account
+
+Choose **Connect with a service token** on the sign-in page and enter the `wss://…/ws` address and the token. For a hosted workspace both are under **Client parameters (客户端参数)** in **My services**, after you verify your identity again.
+
+![Copy the address, then get the token](images/parameters.png)
+
+When you ask for help, share only the workspace ID, the time and the error text. Never share passwords, tokens, authorization links or codes.

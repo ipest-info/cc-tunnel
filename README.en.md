@@ -30,7 +30,7 @@ Claude Code runs on a Linux server. Your computers open encrypted outbound conne
 | Your role | Where to start |
 | --- | --- |
 | You run the service yourself | [Use one instance across your devices](#personal) → [Install the personal version](#quick-start) |
-| Somebody set up a workspace for you | [Connect with your account and sign in](#user) |
+| Your workspace was set up on a CCTUN website | [Connect with your account and sign in](#user) |
 
 > [!WARNING]
 > **This project is mostly written by AI**, maintained by one person, and has not had a professional security audit. It lets a server run commands on your computers: read [Security](#security) and [Your account](docs/account.en.md) first and judge the risk for yourself.
@@ -41,11 +41,13 @@ Claude Code runs on a Linux server. Your computers open encrypted outbound conne
 
 ## Connect to a hosted workspace with your account
 
-If somebody set up a workspace for you on a CCTUN website, you do not deploy a service yourself:
+If your workspace was set up on a CCTUN website, you do not enter a service address or token yourself:
 
-1. Check on the website that the workspace is healthy, and install the client of the same version.
-2. In the desktop client, the web version or the iOS app, enter the website’s address, sign in with its email and password, and choose the workspace. `cctun` still uses the WSS address and token shown on the website.
+1. Under **My services (我的服务)** on the website, check that the workspace is healthy, and install the client of the same version.
+2. In the desktop client or the iOS app, enter the website’s address, sign in with its email and password, and click the workspace. The list shows each workspace’s proxy, Claude account, connected clients and problems. The web version opens from the website. `cctun` still uses the service address and token.
 3. Open Settings → Account and quota, start the browser there to check the exit IP, and sign in with your own Claude account.
+
+A workspace on your own server connects the same way once its service token is kept on the website, during installation or at the first connection.
 
 See the [illustrated guide](docs/client-guides/guide/README.en.md). The website’s admin console and user portal are not part of this repository.
 

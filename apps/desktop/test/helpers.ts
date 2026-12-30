@@ -87,6 +87,15 @@ export async function tokenForm(application: ElectronApplication) {
   await expect(heading).toBeVisible();
   return page;
 }
+// Ends the program where a session may still be at work, which quitting asks about first.
+export async function closeAtWork(application: ElectronApplication) {
+  await application
+    .evaluate(({ dialog }) => {
+      dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+    })
+    .catch(() => {});
+  await application.close();
+}
 // Signs in on the program's sign-in window, as the user does; the connection's window, connected.
 export async function signInWindow(application: ElectronApplication) {
   const launcher = await tokenForm(application);

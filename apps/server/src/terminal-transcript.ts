@@ -210,9 +210,15 @@ export class TerminalTranscript {
       messageId: randomUUID(),
       text: unpasted(text),
       scenario: 'chat',
+      ...(text === CONTINUE ? { continued: true } : {}),
     });
   }
 }
+
+// What the "continue" button sends in the user's place. The turn before it was stopped or cut off, and a
+// command that was under way then may or may not have taken effect. A terminal is told the same once the plan quota reset (see usage-limit.ts).
+export const CONTINUE =
+  'Continue from where the last turn stopped. A command that was running when it stopped may or may not have taken effect: check its result before repeating it.';
 
 // What was pasted into a prompt the CLI tells the model between marks of its own, which the terminal does not show:
 // nor does the session. The same ID closes what it opens, so that a mark inside what was pasted ends nothing. The CLI
@@ -393,10 +399,13 @@ export class RecordReader {
   private title = false;
   ended: string | undefined;
   model: string | undefined;
+  // When the plan quota resets, if that is what ended the last turn.
+  limitedUntil: number | undefined;
   // The last entry of the conversation read, unknown until one is.
   private tip: string | undefined;
-  // What the boundary before a compaction's summary says of it, by the boundary's ID: the summary may come in a later
-  // read than its boundary.
+  // What the boundary before a compaction's summary says of it, by the boundary's ID, which is the summary's parent, and
+  // by that of the summary where the boundary names it, as CLI 2.1.354 does when it compacts within a turn: the parent
+  // is another then. The summary may come in a later read than its boundary.
   private boundaries = new Map<string, Entry['compact']>();
   readonly path: string;
   constructor(path: string, offset = 0) {
@@ -440,8 +449,14 @@ export class RecordReader {
         continue;
       }
       if (!raw || typeof raw !== 'object') continue;
-      if (raw.type === 'system' && raw.subtype === 'compact_boundary')
-        this.boundaries.set(String(raw.uuid), raw.compactMetadata as Entry['compact']);
+      if (raw.type === 'system' && raw.subtype === 'compact_boundary') {
+        const said = raw.compactMetadata as
+          | (NonNullable<Entry['compact']> & { preservedSegment?: { anchorUuid?: unknown } })
+          | undefined;
+        this.boundaries.set(String(raw.uuid), said);
+        const summary = said?.preservedSegment?.anchorUuid;
+        if (typeof summary === 'string') this.boundaries.set(summary, said);
+      }
       if (raw.type === 'custom-title' || raw.type === 'ai-title') this.title = true;
       this.join(raw);
       const queued = queuedPrompt(raw);
@@ -462,7 +477,10 @@ export class RecordReader {
         timestamp: raw.timestamp,
         ...(raw.isMeta ? { is_meta: true } : {}),
         ...(raw.isCompactSummary
-          ? { isCompactSummary: true, compact: this.boundaries.get(String(raw.parentUuid)) }
+          ? {
+              isCompactSummary: true,
+              compact: this.boundaries.get(raw.uuid) ?? this.boundaries.get(String(raw.parentUuid)),
+            }
           : {}),
         ...(raw.origin ? { origin: raw.origin } : {}),
       } as unknown as SessionMessage;
@@ -472,6 +490,8 @@ export class RecordReader {
         this.awaiting = false;
         this.ended = raw.uuid;
       } else if (prompt(raw)) this.open = true;
+      if (raw.type === 'assistant') this.limitedUntil = refusedUntil(raw);
+      else if (prompt(raw)) this.limitedUntil = undefined;
       const model = (raw.message as { model?: unknown } | undefined)?.model;
       if (raw.type === 'assistant' && typeof model === 'string' && model !== '<synthetic>')
         this.model = model;
@@ -504,6 +524,12 @@ function printedLocally(raw: Record<string, unknown>) {
     typeof content === 'string' &&
     tag(content, 'local-command-stdout') !== undefined
   );
+}
+
+// When the plan quota resets that an answer of the CLI's own says it refused the request by.
+function refusedUntil(raw: Record<string, unknown>) {
+  const at = (raw.quotaLimits as { resetsAt?: unknown } | null | undefined)?.resetsAt;
+  return raw.error === 'rate_limit' && typeof at === 'number' ? at * 1000 : undefined;
 }
 
 const TAIL_BYTES = 256 * 1024;
@@ -666,6 +692,7 @@ const HOOKED = [
   'PostToolUseFailure',
   'Notification',
   'Stop',
+  'StopFailure',
 ];
 // Its status line command also keeps the last of what the CLI hands it at `statusPath`, which carries the quota its
 // replies were answered with (see `statusLineQuota`). A status line of the user's own, from these settings or the user
@@ -762,6 +789,8 @@ export type TerminalHook = {
   session_id?: unknown;
   transcript_path?: unknown;
   notification_type?: unknown;
+  source?: unknown;
+  background_tasks?: unknown;
 };
 // The hooks written since `offset`, up to the last whole line, and where the next read starts. A tool's hook carries
 // what the tool was given and what it returned, so the file grows with every command the terminal runs.
@@ -824,6 +853,12 @@ export function childActivity(
   }
 }
 
+// Whether a turn that ended left background tasks, each of which gives Claude another turn when it is done.
+export const leavesTasks = (hook: TerminalHook) =>
+  hook.hook_event_name === 'Stop' &&
+  Array.isArray(hook.background_tasks) &&
+  hook.background_tasks.length > 0;
+
 // What a hook says the CLI is doing: working on a prompt, waiting for the user to allow a tool or answer it, or done
 // with the turn and waiting for the next prompt. A tool that ran, or failed, was allowed, so the CLI is working again.
 // The CLI 2.1.293 runs PermissionRequest as the dialog opens, and no Notification for it. A turn the user interrupts
@@ -843,8 +878,12 @@ export function terminalActivity(hook: TerminalHook): TerminalActivity | undefin
         hook.notification_type === 'elicitation_dialog'
         ? 'waiting'
         : undefined;
+    // Also run once the CLI has compacted the context, where it goes on with what it was doing.
     case 'SessionStart':
+      return hook.source === 'compact' ? undefined : 'idle';
     case 'Stop':
+    // The turn ended on an API error, as when the plan quota is used up; the CLI may go on by itself after the reset.
+    case 'StopFailure':
       return 'idle';
   }
 }
