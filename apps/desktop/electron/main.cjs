@@ -19,7 +19,7 @@ const {
   protocol,
 } = require('electron');
 const path = require('node:path');
-const { consoleAccount, workspaceHealth } = require('./console-account.cjs');
+const { consoleAccount, lastSignIn, workspaceHealth } = require('./console-account.cjs');
 const { ownBrowsers, workspaceBrowsers } = require('./workspace-browser.cjs');
 const {
   closeSync,
@@ -1122,7 +1122,7 @@ handle('launcher:load', (event) => {
     ...(signIn && form ? { signIn: true } : {}),
   };
 });
-// The account of the website, for the sign-in window alone. Which site and account were used last is kept.
+// The account of the website, for the sign-in window alone.
 const website = consoleAccount({
   fetch: (url, options) => net.fetch(url, options),
   ask: async (url, fingerprint, token) => {
@@ -1132,20 +1132,26 @@ const website = consoleAccount({
     return readClients(url, fingerprint, token, (at) => session.defaultSession.resolveProxy(at));
   },
 });
+const lastAccount = lastSignIn({
+  read: () => readComputer().website,
+  write: (last) => writeComputer({ website: last }),
+  encrypt: (text) => encrypt(text),
+  decrypt: (text) => safeStorage.decryptString(Buffer.from(text, 'base64')),
+});
 const fromLauncher = (event) => {
   if (event.sender !== launcherWindow?.webContents) throw new Error('Untrusted renderer');
 };
 handle('website:last', (event) => {
   fromLauncher(event);
-  return readComputer().website ?? null;
+  return lastAccount.load();
+});
+handle('website:forget-password', (event) => {
+  fromLauncher(event);
+  lastAccount.forget();
 });
 handle('website:sign-in', async (event, form) => {
   fromLauncher(event);
-  const result = await website.signIn(form ?? {});
-  if (result.site)
-    writeComputer({
-      website: { site: result.site, account: String(form.account).trim().slice(0, 254) },
-    });
+  const result = await lastAccount.signIn(form ?? {}, (full) => website.signIn(full));
   if (!result.workspaces) return result;
   // The website does not know the account of a user's own server, nor that of a workspace not upgraded yet.
   return {

@@ -1154,6 +1154,8 @@ export type Resources = {
       sitePlaceholder: '例如 cctun.example.com';
       name: '邮箱或用户 ID';
       password: '登录密码';
+      passwordKept: '已保存，可以直接登录';
+      keepPassword: '记住密码';
       otp: '二次验证动态码';
       otpHint: '账号已开启二次验证，请输入验证器当前的 6 位动态码，也可以填一次性恢复码。';
       signIn: '登录';
@@ -1203,6 +1205,7 @@ export type Resources = {
         unreachable: '连不上这个网站，请检查网站地址和网络。';
         notConsole: '这个地址不是 CCTUN 网站，请核对后重试。';
         credentials: '邮箱、密码或动态码不正确，请核对后重试。';
+        password: '保存的密码已不能使用，请重新输入登录密码。';
         limited: '尝试次数过多，请 15 分钟后再试。';
         expired: '登录已过期，请重新登录。';
         role: '管理员账号没有自己的工作空间，请用普通用户账号登录。';
@@ -6559,6 +6562,8 @@ export type Messages = {
   'connection:account.sitePlaceholder': Record<string, never>;
   'connection:account.name': Record<string, never>;
   'connection:account.password': Record<string, never>;
+  'connection:account.passwordKept': Record<string, never>;
+  'connection:account.keepPassword': Record<string, never>;
   'connection:account.otp': Record<string, never>;
   'connection:account.otpHint': Record<string, never>;
   'connection:account.signIn': Record<string, never>;
@@ -6605,6 +6610,7 @@ export type Messages = {
   'connection:account.error.unreachable': Record<string, never>;
   'connection:account.error.notConsole': Record<string, never>;
   'connection:account.error.credentials': Record<string, never>;
+  'connection:account.error.password': Record<string, never>;
   'connection:account.error.limited': Record<string, never>;
   'connection:account.error.expired': Record<string, never>;
   'connection:account.error.role': Record<string, never>;

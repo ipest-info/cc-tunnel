@@ -177,15 +177,21 @@ declare global {
       }>;
       // The website whose account signs in here (see console-account.cjs). Absent in a page a browser runs.
       website?: {
-        last: () => Promise<{ site: string; account: string } | null>;
+        // `saved`: this computer keeps the password of that account, which the window is not told.
+        last: () => Promise<{ site: string; account: string; saved?: boolean } | null>;
+        forgetPassword: () => Promise<void>;
         signIn: (form: {
           site: string;
           account: string;
+          // Empty: with the password that is kept.
           password: string;
+          remember: boolean;
           otp?: string;
         }) => Promise<{
           error?: string;
           otpRequired?: boolean;
+          // Whether the password is kept now.
+          saved?: boolean;
           site?: string;
           // Whether the account has two-step verification.
           totp?: boolean;
