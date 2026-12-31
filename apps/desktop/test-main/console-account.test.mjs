@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-const { consoleAccount, siteOrigin, workspaceHealth } = createRequire(import.meta.url)(
+const { consoleAccount, lastSignIn, siteOrigin, workspaceHealth } = createRequire(import.meta.url)(
   '../electron/console-account.cjs',
 );
 
@@ -235,4 +235,57 @@ test('the sign-in window learns which clients each workspace has', async () => {
   answer = null;
   assert.deepEqual(await account.clients(), { alice });
   assert.equal(given, 1);
+});
+
+test('the password is kept only when asked, and used for the same account of the same website alone', async () => {
+  let kept;
+  const sent = [];
+  let answer = { site: 'https://cctun.example.com', workspaces: [] };
+  const last = lastSignIn({
+    read: () => kept,
+    write: (value) => (kept = value),
+    encrypt: (text) => Buffer.from(text).toString('base64'),
+    decrypt: (text) => Buffer.from(text, 'base64').toString(),
+  });
+  const signIn = (changes = {}) =>
+    last.signIn({ ...form, password: '', remember: true, ...changes }, async (full) => {
+      sent.push(full.password);
+      return answer;
+    });
+  assert.equal(last.load(), null);
+  assert.equal((await signIn({ password: form.password, remember: false })).saved, false);
+  assert.deepEqual(last.load(), { site: answer.site, account: form.account, saved: false });
+  assert.deepEqual(await signIn(), { error: 'password', saved: false });
+
+  assert.equal((await signIn({ password: form.password })).saved, true);
+  assert.ok(!JSON.stringify(kept).includes(form.password));
+  assert.deepEqual(last.load(), { site: answer.site, account: form.account, saved: true });
+  sent.length = 0;
+  assert.equal((await signIn()).saved, true);
+  assert.deepEqual(sent, [form.password]);
+
+  // A wrong code, too many attempts or no network say nothing of the password.
+  for (const [error, otp] of [
+    ['credentials', '000000'],
+    ['limited', undefined],
+    ['unreachable', undefined],
+  ]) {
+    answer = { error };
+    assert.deepEqual(await signIn({ otp }), { error });
+    assert.equal(last.load().saved, true);
+  }
+  answer = { error: 'credentials' };
+  assert.deepEqual(await signIn(), { error: 'password', saved: false });
+  assert.equal(last.load().saved, false);
+
+  for (const other of [{ site: 'other.example.com' }, { account: 'bob@example.com' }]) {
+    answer = { site: 'https://cctun.example.com', workspaces: [] };
+    await signIn({ password: form.password });
+    sent.length = 0;
+    assert.deepEqual(await signIn(other), { error: 'password', saved: false });
+    assert.deepEqual(sent, []);
+  }
+  await signIn({ password: form.password });
+  last.forget();
+  assert.deepEqual(kept, { site: 'https://cctun.example.com', account: form.account });
 });

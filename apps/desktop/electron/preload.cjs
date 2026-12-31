@@ -83,6 +83,7 @@ contextBridge.exposeInMainWorld('desktop', {
   signOut: (error) => invoke('login:leave', error),
   website: {
     last: () => invoke('website:last'),
+    forgetPassword: () => invoke('website:forget-password'),
     signIn: (form) => invoke('website:sign-in', form),
     connect: (id) => invoke('website:connect', id),
     keep: (workspace) => invoke('website:keep', workspace),

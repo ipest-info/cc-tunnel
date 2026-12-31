@@ -11,8 +11,8 @@ declare global {
 }
 
 // The sign-in window, with a website that answers from here instead of the main process.
-async function open(page: Page) {
-  await page.addInitScript(() => {
+async function open(page: Page, saved = false) {
+  await page.addInitScript((saved) => {
     const calls: [string, unknown][] = [];
     window.accountTest = calls;
     let connects = 0;
@@ -67,9 +67,18 @@ async function open(page: Page) {
         onSignIn: () => () => {},
         onUpdateProgress: () => () => {},
         website: {
-          last: async () => ({ site: 'https://cctun.example.com', account: 'alice@example.com' }),
-          signIn: async (form: { password: string; otp?: string }) => {
+          last: async () => ({
+            site: 'https://cctun.example.com',
+            account: 'alice@example.com',
+            saved,
+          }),
+          forgetPassword: async () => {
+            calls.push(['forget', null]);
+          },
+          signIn: async (form: { password: string; remember: boolean; otp?: string }) => {
             calls.push(['signIn', form]);
+            if (saved && !form.password)
+              return { site: 'https://cctun.example.com', workspaces, totp: true, saved: true };
             if (form.password !== 'right-password') return { error: 'credentials' };
             if (!form.otp) return { otpRequired: true };
             return { site: 'https://cctun.example.com', workspaces, totp: false };
@@ -106,7 +115,7 @@ async function open(page: Page) {
         },
       },
     });
-  });
+  }, saved);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: '登录 CCTUN', exact: true })).toBeVisible();
 }
@@ -231,4 +240,34 @@ test('the list tells which workspaces do not work, and sets up two-step verifica
   expect(
     await page.evaluate(() => window.accountTest.findLast(([name]) => name === 'keep')?.[1]),
   ).toEqual({ id: 'own-1', url: 'wss://home.test/ws' });
+});
+
+test('a password that is kept signs in without being typed, until it is forgotten', async ({
+  page,
+}) => {
+  await open(page, true);
+  const password = page.getByLabel('登录密码', { exact: true });
+  const keep = page.getByLabel('记住密码');
+  const button = page.getByRole('button', { name: '登录', exact: true });
+  await expect(password).toHaveAttribute('placeholder', '已保存，可以直接登录');
+  await expect(password).toHaveValue('');
+  await expect(keep).toBeChecked();
+  if (screenshots) await page.screenshot({ path: resolve(screenshots, 'account-password.png') });
+  await button.click();
+  await expect(page.getByRole('button', { name: /^alice/ })).toBeVisible();
+  expect((await page.evaluate(() => window.accountTest)).slice(0, 1)).toEqual([
+    [
+      'signIn',
+      { site: 'cctun.example.com', account: 'alice@example.com', password: '', remember: true },
+    ],
+  ]);
+  await page.getByRole('button', { name: '换一个账号' }).click();
+  // Another account is asked for its own password.
+  await page.getByLabel('邮箱或用户 ID').fill('bob@example.com');
+  await expect(password).toHaveAttribute('required');
+  await page.getByLabel('邮箱或用户 ID').fill('alice@example.com');
+  await expect(password).not.toHaveAttribute('required');
+  await keep.uncheck();
+  await expect(password).toHaveAttribute('required');
+  expect(await page.evaluate(() => window.accountTest.at(-1))).toEqual(['forget', null]);
 });

@@ -33,6 +33,7 @@ const reasons = {
   unreachable: 'connection:account.error.unreachable',
   'not-console': 'connection:account.error.notConsole',
   credentials: 'connection:account.error.credentials',
+  password: 'connection:account.error.password',
   limited: 'connection:account.error.limited',
   expired: 'connection:account.error.expired',
   'client-role': 'connection:account.error.role',
@@ -69,6 +70,9 @@ export default function AccountSignIn({
   // Asked for once the website says that the account has two-step verification.
   const [otp, setOtp] = useState<string | null>(null);
   const [remember, setRemember] = useState(true);
+  // The account whose password this computer keeps, and whether to keep the one that is typed.
+  const [kept, setKept] = useState<{ site: string; name: string } | null>(null);
+  const [keepPassword, setKeepPassword] = useState(false);
   // Whether the website is to keep the credential of a server of the user's own, once it is typed in here.
   const [keep, setKeep] = useState(true);
   // Whether the account has two-step verification; null where the website does not say.
@@ -81,6 +85,9 @@ export default function AccountSignIn({
       if (!last) return;
       setSite((typed) => typed || last.site.replace(/^https:\/\//, ''));
       setName((typed) => typed || last.account);
+      if (!last.saved) return;
+      setKept({ site: last.site.replace(/^https:\/\//, ''), name: last.account });
+      setKeepPassword(true);
     });
   }, []);
   // What the workspaces that can be chosen answer, asked again while the list is shown.
@@ -124,6 +131,14 @@ export default function AccountSignIn({
       setBusy(false);
     }
   }
+  // Only for the same account of the same website.
+  const usesKept = !!kept && kept.site === site.trim() && kept.name === name.trim();
+  function changeKeeping(keep: boolean) {
+    setKeepPassword(keep);
+    if (keep || !kept) return;
+    setKept(null);
+    void website.forgetPassword();
+  }
   function signIn(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
@@ -131,12 +146,15 @@ export default function AccountSignIn({
         site,
         account: name,
         password,
+        remember: keepPassword,
         ...(otp ? { otp } : {}),
       });
       if (result.otpRequired) return setOtp('');
       // A code is good for one attempt.
       if (otp !== null) setOtp('');
+      if (result.saved === false) setKept(null);
       if (result.error) return fail(result.error);
+      if (result.saved) setKept({ site: site.trim(), name: name.trim() });
       setPassword('');
       setOtp(null);
       setSecured(result.totp ?? null);
@@ -354,8 +372,17 @@ export default function AccountSignIn({
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="current-password"
-          required
+          placeholder={usesKept ? t('connection:account.passwordKept') : undefined}
+          required={!usesKept}
         />
+      </label>
+      <label className="login-remember">
+        <input
+          type="checkbox"
+          checked={keepPassword}
+          onChange={(event) => changeKeeping(event.target.checked)}
+        />
+        {t('connection:account.keepPassword')}
       </label>
       {otp !== null && (
         <label>

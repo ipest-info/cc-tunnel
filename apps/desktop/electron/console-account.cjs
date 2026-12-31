@@ -2,7 +2,8 @@ const net = require('node:net');
 const { claudeAccount } = require('./connections.cjs');
 
 // Signs in to the website (the CCTUN website) with the user's account, for the sign-in window
-// to offer the account's workspaces. The session stays in this process; the password is not kept.
+// to offer the account's workspaces. The session stays in this process. The password is kept only if the user asks
+// (see `lastSignIn`).
 const TIMEOUT = 20_000;
 const WAIT = 60_000;
 
@@ -209,6 +210,60 @@ function consoleAccount({
     },
   };
 }
+// The last account that signed in to the website, for the sign-in window to offer again. Its password is kept only when
+// the user asks, encrypted for the current account of the system, and never goes back to the window: that learns only
+// that one is kept. It is sent to no other website, and not for another account.
+function lastSignIn({ read, write, encrypt, decrypt }) {
+  const nameOf = (account) =>
+    String(account ?? '')
+      .trim()
+      .slice(0, 254);
+  function passwordOf(form) {
+    const last = read();
+    if (!last?.password) return '';
+    if (siteOrigin(form.site) !== last.site || nameOf(form.account) !== last.account) return '';
+    try {
+      return decrypt(last.password);
+    } catch {
+      return '';
+    }
+  }
+  function forget() {
+    const last = read();
+    if (last?.password) write({ site: last.site, account: last.account });
+  }
+  return {
+    load() {
+      const last = read();
+      if (!last) return null;
+      return { site: last.site, account: last.account, saved: !!last.password };
+    },
+    forget,
+    // Signs in with the password that was typed, or else with the one that is kept.
+    async signIn(form, signIn) {
+      const typed = String(form.password ?? '');
+      const password = typed || passwordOf(form);
+      if (!password) {
+        forget();
+        return { error: 'password', saved: false };
+      }
+      const result = await signIn({ ...form, password });
+      // Changed on the website meanwhile. With a code it may be the code that is wrong.
+      if (!typed && !form.otp && result.error === 'credentials') {
+        forget();
+        return { error: 'password', saved: false };
+      }
+      if (!result.workspaces) return result;
+      const kept = form.remember === true ? encrypt(password) : '';
+      write({
+        site: result.site,
+        account: nameOf(form.account),
+        ...(kept ? { password: kept } : {}),
+      });
+      return { ...result, saved: !!kept };
+    },
+  };
+}
 // Whether a workspace answers, asked from this computer: `down` where its server does but the workspace does not run,
 // `unreachable` where nothing answers. A certificate is not judged here: signing in does that.
 async function workspaceHealth(fetch, url) {
@@ -232,4 +287,4 @@ async function workspaceHealth(fetch, url) {
     }
   }
 }
-module.exports = { consoleAccount, siteOrigin, workspaceHealth };
+module.exports = { consoleAccount, lastSignIn, siteOrigin, workspaceHealth };
