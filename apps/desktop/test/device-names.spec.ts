@@ -55,8 +55,8 @@ test('a computer is named from its menu or the settings, called so everywhere wi
   laptop.request({ type: 'project.add', path: 'E:\\work\\app' });
   build.request({ type: 'project.add', path: '/srv/ci' });
   try {
-    const expand = page.getByRole('button', { name: '展开其他设备的会话', exact: true });
-    if (await expand.isVisible()) await expand.click();
+    // Folded in a new window, and there once the other computers' projects have arrived.
+    await page.getByRole('button', { name: '展开其他设备的会话', exact: true }).click();
     const heading = (name: string) => page.locator('.elsewhere-device').filter({ hasText: name });
     await expect(heading('LAPTOP-7Q2')).toBeVisible();
     await expect(heading('LAPTOP-7Q2')).not.toHaveAttribute('title');

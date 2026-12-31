@@ -1,5 +1,5 @@
-# The checks a change has to pass, the same ones run by hand before a commit. The interface tests and the
-# Windows packaging are not here yet: they need a Windows machine with the bundled components.
+# The checks a change has to pass, the same ones run by hand before a commit. The Windows packaging is not here yet:
+# it needs a Windows machine with the bundled components.
 name: check
 on:
   pull_request:
@@ -34,6 +34,39 @@ jobs:
       - run: npm run format:check
       - run: xvfb-run -a npm test
       - run: bash deploy/test-scripts.sh
+  # The interface: the client as a page and as the Electron app, against the real service. Some of the tests need
+  # Windows, macOS or a Claude account and skip themselves. The files share a service, so they are spread over
+  # machines rather than run next to each other.
+  ui:
+    needs: runners
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    runs-on: ${{ fromJSON(needs.runners.outputs.linux) }}
+    timeout-minutes: 20
+    env:
+      LANG: C.UTF-8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh xterm xvfb
+      - run: npm ci
+      - run: npm run setup:desktop
+      - run: npx playwright install --with-deps chromium
+      # Ubuntu 24.04 keeps programs it does not know, such as this Electron, from opening their sandbox.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - run: npm run build
+      - run: xvfb-run -a -s '-screen 0 1920x1200x24' npx playwright test --trace off --shard=${{ matrix.part }}/6
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-${{ matrix.part }}
+          path: test-results
+          retention-days: 7
   # The service as it is deployed: the image built on the machine, then every way of setting it up, on both
   # architectures a server may have. On arm64 the service's own tests run as well, for what it compiles there.
   deploy:
