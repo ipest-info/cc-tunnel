@@ -61,6 +61,9 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - run: npm run build
       - run: xvfb-run -a -s '-screen 0 1920x1200x24' npx playwright test --trace off --shard=${{ matrix.part }}/6
+      # What was on the page when a test failed, in words, for a log that is read without the pictures.
+      - if: failure()
+        run: find test-results -name error-context.md -exec cat {} +
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
