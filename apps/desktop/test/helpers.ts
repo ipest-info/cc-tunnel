@@ -161,6 +161,11 @@ export async function send(page: Page, text: string, scenario = 'chat') {
   await page.getByRole('button', { name: '发送消息', exact: true }).click();
 }
 export async function settled(page: Page) {
+  // The message is taken once it leaves the box. Before that no turn has begun, which looks like one that has ended.
+  const box = page.getByRole('textbox', { name: '消息' });
+  await expect
+    .poll(() => box.evaluate((e) => (e instanceof HTMLTextAreaElement ? e.value : e.textContent)))
+    .toBe('');
   await expect(page.getByRole('textbox', { name: '消息' })).toBeEnabled();
   await expect(page.getByRole('button', { name: '停止运行', exact: true })).not.toBeVisible();
 }
