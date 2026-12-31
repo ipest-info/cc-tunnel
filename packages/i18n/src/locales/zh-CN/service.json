@@ -2,7 +2,8 @@
   "failed": "服务处理失败。",
   "request": {
     "conflict": "请求 ID 已被其他内容使用。",
-    "browserUnsupported": "浏览器不支持这项操作，请使用桌面客户端。"
+    "browserUnsupported": "浏览器不支持这项操作，请使用桌面客户端。",
+    "visitorUnsupported": "临时访问不能进行这项操作，请让工作空间的主人来做。"
   },
   "connection": {
     "unauthorized": "服务凭据不正确。\n请核对安装时给出的服务凭据，注意不要带上首尾空格；在服务器上更换过凭据后要用新的。连续失败多次会被暂时拒绝。",

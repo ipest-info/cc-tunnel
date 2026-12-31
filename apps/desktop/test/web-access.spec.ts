@@ -10,7 +10,12 @@ import { screenshots } from './helpers.ts';
 const webScreenshots = resolve(screenshots, 'web');
 mkdirSync(webScreenshots, { recursive: true });
 
-async function browserFixture(page: Page, authenticated = false, withHistory = false) {
+async function browserFixture(
+  page: Page,
+  authenticated = false,
+  withHistory = false,
+  visit?: 'view' | 'use',
+) {
   let loggedIn = authenticated;
   let offline = false;
   const commands: Record<string, unknown>[] = [];
@@ -71,8 +76,8 @@ async function browserFixture(page: Page, authenticated = false, withHistory = f
         json: {
           authenticated: loggedIn,
           totpEnabled: true,
-          selfSigned: true,
-          ...(loggedIn ? { session: values.sessions[0] } : {}),
+          selfSigned: !visit,
+          ...(loggedIn ? { session: { ...values.sessions[0], visit } } : {}),
         },
       });
     }
@@ -938,4 +943,12 @@ test('a managed workspace is entered with the account, by a ticket this tab aske
   await page.goto('about:blank');
   await page.goto(`${origin}/web-fixture/#account`);
   await expect(page.getByRole('heading', { name: 'console' })).toBeVisible();
+});
+
+test('a visitor sees what they may do and until when, above the page', async ({ page }) => {
+  await browserFixture(page, true, true, 'view');
+  await page.goto('/web-fixture/');
+  await expect(page.getByRole('note')).toContainText('你是临时访问，只能查看，不能发消息');
+  await expect(page.getByRole('button', { name: '新建会话' }).first()).toBeVisible();
+  await page.screenshot({ path: resolve(webScreenshots, 'visit.png') });
 });

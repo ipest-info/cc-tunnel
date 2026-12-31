@@ -13,7 +13,7 @@ import {
   type ServerMessage,
 } from '@cc-tunnel/protocol';
 import { createProxyServer } from '../src/server.ts';
-import { browserActivity, browserCommands } from '../src/web-commands.ts';
+import { browserActivity, browserCommands, visitorMay } from '../src/web-commands.ts';
 import { terminalArguments } from '../src/native-terminal.ts';
 import { totp } from '../src/web-totp.ts';
 import { saying } from './fixtures/zh.ts';
@@ -617,4 +617,34 @@ test('activity cannot revive an idle-expired or absolutely expired browser sessi
       undefined,
     );
   }
+});
+
+test('a visitor changes no access and removes nothing, and one who may only look writes nothing', async (t) => {
+  const f = await fixture(t);
+  const desktop = await f.desktop();
+  await desktop.request({ type: 'web.settings.update', values: { enabled: true } });
+  const signed = await f.login();
+  const { client } = await f.browser(signed.cookie);
+  const { sessionId } = await client.request({ type: 'server.session.create', title: '排查' });
+  const visit = (value: string) =>
+    f.server.store.database
+      .prepare('UPDATE web_sessions SET visit = ? WHERE id = ?')
+      .run(value, signed.data.session.id);
+  const refused = async (command: object) => {
+    const reply = await client.request(command);
+    return !reply.ok && reply.code === 'web_forbidden';
+  };
+  const rename = { type: 'session.rename', sessionId, title: '改名' };
+  visit('view');
+  assert.equal((await client.request({ type: 'session.subscribe', sessionId })).ok, true);
+  assert.equal(await refused(rename), true);
+  visit('use');
+  assert.equal((await client.request(rename)).ok, true);
+  assert.equal(await refused({ type: 'session.delete', sessionId }), true);
+  assert.equal(await refused({ type: 'web.totp.setup', proof: { password: token } }), true);
+  const allowed = [...browserCommands].filter((type) => visitorMay('view', type));
+  assert.deepEqual(
+    allowed.filter((type) => browserActivity.has(type)),
+    ['web.sessions.revoke'],
+  );
 });

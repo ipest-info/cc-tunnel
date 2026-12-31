@@ -174,7 +174,7 @@ import { publishWorkspaceAccount, publishWorkspaceClients } from './workspace-ac
 import { workspaceUsage } from './workspace-usage.ts';
 import { UsageLog, createUsageReceiver, telemetryEnvironment } from './usage.ts';
 import { WebAccess } from './web-access.ts';
-import { browserActivity, browserCommands, isWebCommand } from './web-commands.ts';
+import { browserActivity, browserCommands, isWebCommand, visitorMay } from './web-commands.ts';
 
 type Peer = {
   socket: WebSocket;
@@ -4275,6 +4275,12 @@ export function createProxyServer(options: ServerOptions) {
         }
         const control = terminalControlSchema.safeParse(value);
         if (control.success) {
+          if (
+            peer.browser &&
+            control.data.type !== 'terminal.ack' &&
+            web.visit(peer.browser) === 'view'
+          )
+            return;
           if (peer.browser && control.data.type === 'terminal.input') web.touch(peer.browser);
           controlTerminal(peer, control.data);
           return;
@@ -4311,6 +4317,17 @@ export function createProxyServer(options: ServerOptions) {
               ok: false,
               code: 'web_forbidden',
               ...said(phrase('service:request.browserUnsupported')),
+            });
+            return;
+          }
+          const visit = web.visit(peer.browser);
+          if (visit && !visitorMay(visit, command.data.type)) {
+            send(peer, {
+              type: 'response',
+              requestId: command.data.requestId,
+              ok: false,
+              code: 'web_forbidden',
+              ...said(phrase('service:request.visitorUnsupported')),
             });
             return;
           }

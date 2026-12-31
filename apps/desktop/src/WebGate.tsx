@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ShieldAlert } from 'lucide-react';
-import type { WebLoginState } from '@cc-tunnel/protocol';
-import { useT } from './i18n.ts';
+import type { WebLoginState, WebSession } from '@cc-tunnel/protocol';
+import { localeOf, useT } from './i18n.ts';
 import { browserLogin, browserLogout, browserSession } from './browser-api.ts';
 import { App } from './App.tsx';
 
@@ -27,8 +28,8 @@ function toConsole({ url, workspace }: NonNullable<WebLoginState['console']>) {
   location.assign(`${url}/#${new URLSearchParams({ connect: workspace, state })}`);
 }
 
-export function CertificateWarning() {
-  const t = useT();
+// Above the page of a browser: what its user should know as long as it is open.
+function PageNotice({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     const element = ref.current;
@@ -47,8 +48,25 @@ export function CertificateWarning() {
   return (
     <p ref={ref} className="web-trust-warning" role="note">
       <ShieldAlert aria-hidden="true" />
-      {t('connection:web.selfSigned')}
+      {children}
     </p>
+  );
+}
+export function CertificateWarning() {
+  return <PageNotice>{useT()('connection:web.selfSigned')}</PageNotice>;
+}
+export function VisitNotice({ session }: { session: WebSession }) {
+  const t = useT();
+  const time = new Date(session.expiresAt).toLocaleString(localeOf(t), {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+  return (
+    <PageNotice>
+      {session.visit === 'use'
+        ? t('connection:web.visitUse', { time })
+        : t('connection:web.visitView', { time })}
+    </PageNotice>
   );
 }
 export default function WebGate() {
@@ -109,7 +127,16 @@ export default function WebGate() {
     }
   }, [expired]);
   if (session?.authenticated)
-    return <App browser={{ selfSigned: session.selfSigned, expired, logout }} />;
+    return (
+      <App
+        browser={{
+          selfSigned: session.selfSigned,
+          visit: session.session?.visit && session.session,
+          expired,
+          logout,
+        }}
+      />
+    );
   return (
     <main className="web-login">
       <section className="web-login-body">

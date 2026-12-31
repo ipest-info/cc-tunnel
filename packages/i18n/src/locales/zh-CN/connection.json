@@ -178,7 +178,9 @@
     "useToken": "改用服务凭据",
     "useAccount": "改用账号登录",
     "signIn": "登录",
-    "workbench": "连接服务端工作台"
+    "workbench": "连接服务端工作台",
+    "visitView": "你是临时访问，只能查看，不能发消息。{{time}} 自动结束。",
+    "visitUse": "你是临时访问，可以查看和操作。{{time}} 自动结束。"
   },
   "browserRequestFailed": "请求失败，请重试。",
   "browserTimeout": "连接超时，请重试。",

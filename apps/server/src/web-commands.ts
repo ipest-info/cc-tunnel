@@ -1,4 +1,4 @@
-import type { Command } from '@cc-tunnel/protocol';
+import type { Command, WebVisit } from '@cc-tunnel/protocol';
 
 // New protocol commands stay desktop-only until explicitly admitted here.
 export const browserCommands = new Set<Command['type']>([
@@ -91,6 +91,22 @@ export const browserActivity = new Set<Command['type']>([
   'web.totp.enable',
   'web.totp.disable',
 ]);
+
+// Somebody the user let in for a while changes nothing about who gets in, removes nothing and installs nothing. One who
+// may only look does not write either.
+const ownersOnly = new Set<Command['type']>([
+  'session.delete',
+  'plugin.enable',
+  'plugin.configure',
+  'plugin.try',
+  'web.settings.update',
+  'web.totp.setup',
+  'web.totp.enable',
+  'web.totp.disable',
+]);
+export const visitorMay = (visit: WebVisit, type: Command['type']) =>
+  !ownersOnly.has(type) &&
+  (visit === 'use' || type === 'web.sessions.revoke' || !browserActivity.has(type));
 
 // Web settings, browser logins and the domain certificate are answered by WebAccess.
 export const isWebCommand = (

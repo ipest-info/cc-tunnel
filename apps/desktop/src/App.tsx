@@ -50,6 +50,7 @@ import type {
   PermissionMode,
   Project,
   Session,
+  WebSession,
   SessionEvent,
 } from '@cc-tunnel/protocol';
 import {
@@ -62,7 +63,7 @@ import {
   tasksOf,
 } from '@cc-tunnel/protocol';
 import { browserSession, browserSocket, watchActivity } from './browser-api.ts';
-import { CertificateWarning } from './WebGate.tsx';
+import { CertificateWarning, VisitNotice } from './WebGate.tsx';
 import { hostCapabilities } from './host-capabilities.ts';
 import AccountPanel from './AccountPanel.tsx';
 import { QuotaSummary } from './QuotaSummary.tsx';
@@ -200,7 +201,12 @@ export function App({
   report,
   leave,
 }: {
-  browser?: { selfSigned: boolean; expired: () => void; logout: () => Promise<void> };
+  browser?: {
+    selfSigned: boolean;
+    visit?: WebSession;
+    expired: () => void;
+    logout: () => Promise<void>;
+  };
   signIn?: ConnectionForm;
   report?: (report: SignInReport) => void;
   leave?: (error: string | null) => void;
@@ -2843,14 +2849,18 @@ export function App({
     ) : undefined;
   return (
     <div
-      className={`shell page-${place.page} ${sideOpen ? '' : 'side-closed'} ${selfSigned ? 'web-self-signed' : ''} ${sidePanelOpen ? (filesPage ? 'files-page' : filesOver ? 'files-over' : 'files-open') : ''}`}
+      className={`shell page-${place.page} ${sideOpen ? '' : 'side-closed'} ${selfSigned || browser?.visit ? 'web-noticed' : ''} ${sidePanelOpen ? (filesPage ? 'files-page' : filesOver ? 'files-over' : 'files-open') : ''}`}
       style={
         sidePanelOpen ? ({ '--file-width': `${filesShownWidth}px` } as CSSProperties) : undefined
       }
       data-settings-index={place.settingsIndex || undefined}
       {...drawerSwipe}
     >
-      {selfSigned && <CertificateWarning />}
+      {browser?.visit ? (
+        <VisitNotice session={browser.visit} />
+      ) : (
+        selfSigned && <CertificateWarning />
+      )}
       {state.identity && (
         <div className={`identity-strip identity-${state.identity.color}`} aria-hidden="true" />
       )}
