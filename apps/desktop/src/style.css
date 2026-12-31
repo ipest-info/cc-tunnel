@@ -5257,10 +5257,10 @@ dialog:modal {
   .shell.page-settings {
     grid-template-rows: minmax(0, 1fr);
   }
-  .shell.page-settings.web-self-signed {
+  .shell.page-settings.web-noticed {
     grid-template-rows: calc(56px + env(safe-area-inset-top)) auto minmax(0, 1fr);
   }
-  .page-settings.web-self-signed > :is(.sidebar, .workspace) {
+  .page-settings.web-noticed > :is(.sidebar, .workspace) {
     padding-top: 0;
   }
   .page-settings > :is(.sidebar, .workspace) {
@@ -5841,7 +5841,7 @@ button.chip.planning:hover:not(:disabled) {
   height: 17px;
   color: var(--warn);
 }
-.shell.web-self-signed {
+.shell.web-noticed {
   grid-template-rows: var(--bar) auto minmax(0, 1fr);
 }
 .shell > .web-trust-warning {
@@ -5849,13 +5849,13 @@ button.chip.planning:hover:not(:disabled) {
   grid-row: 2;
   margin: 0;
 }
-.web-self-signed > .titlebar {
+.web-noticed > .titlebar {
   grid-row: 1;
 }
-.web-self-signed > .rail,
-.web-self-signed > .sidebar,
-.web-self-signed > .workspace,
-.web-self-signed > .file-column {
+.web-noticed > .rail,
+.web-noticed > .sidebar,
+.web-noticed > .workspace,
+.web-noticed > .file-column {
   grid-row: 3;
 }
 .web-row-actions {

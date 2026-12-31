@@ -698,6 +698,7 @@
     "current": " (this browser)",
     "lastActive": "Last active {{time}}",
     "revokeOf": "Sign out {{name}}",
+    "visitor": " (provider, temporary)",
     "forwardedBy": "The latest request with a client IP came from {{address}}, which isn’t in the list above. Add it only once you’re sure it is your reverse proxy; don’t add addresses you don’t recognize."
   },
   "plugins": {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import {
   existsSync,
@@ -40,7 +40,7 @@ test('static real paths cannot escape to a sibling or another Windows volume', (
   }
 });
 
-async function fixture(t: TestContext, tls = false) {
+async function fixture(t: TestContext, tls = false, workspaceId?: string) {
   const directory = mkdtempSync(join(tmpdir(), 'cc-web-'));
   mkdirSync(join(directory, 'assets'));
   writeFileSync(join(directory, 'index.html'), '<!doctype html><h1>Shared workbench</h1>');
@@ -57,6 +57,7 @@ async function fixture(t: TestContext, tls = false) {
     tls: tls ? defaultCertificate : undefined,
     host: '127.0.0.1',
     now: () => now,
+    ...(workspaceId ? { workspaceId, managedWeb: true, reverseProxy: true } : {}),
   };
   let web = new WebAccess(options);
   const server = createServer(
@@ -78,7 +79,7 @@ async function fixture(t: TestContext, tls = false) {
   await once(server, 'listening');
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
-  const origin = `${tls ? 'https' : 'http'}://127.0.0.1:${address.port}`;
+  const origin = `${tls || workspaceId ? 'https' : 'http'}://127.0.0.1:${address.port}`;
   t.after(async () => {
     web.close();
     for (const ws of wss.clients) ws.terminate();
@@ -853,4 +854,71 @@ test('managed web access opens at the gateway root and still requires authentica
       ),
     /administrator/,
   );
+});
+
+// As the console signs what it sends (deploy/enterprise/web-ticket.mjs in the console's repository).
+const signed = (...parts: (string | number)[]) =>
+  createHmac('sha256', createHash('sha256').update(password).digest('hex'))
+    .update(parts.join('\n'))
+    .digest('hex');
+function visitTicket(visit: string, issued: number, until: number, workspace = 'alice') {
+  const expires = issued + 300_000;
+  const nonce = randomBytes(16).toString('hex');
+  const parts = [expires, nonce, until, visit, issued];
+  return [...parts, signed('cctun-web-visit', workspace, ...parts)].join('.');
+}
+
+test('a visit lasts until its time is up or the console ends it, also after a restart', async (t) => {
+  const f = await fixture(t, false, 'alice');
+  const hour = 3_600_000;
+  const enter = (ticket: string) => f.http('/api/login', { ticket });
+  const inside = async (cookie?: string) =>
+    (await f.http('/api/session', undefined, { Cookie: cookie! })).data.authenticated;
+  const own = await f.login();
+  assert.equal(own.data.session.visit, undefined);
+  const first = visitTicket('view', f.now(), f.now() + 4 * hour);
+  const visitor = await enter(first);
+  assert.equal(visitor.status, 200);
+  assert.equal(visitor.data.session.visit, 'view');
+  assert.equal(Date.parse(visitor.data.session.expiresAt), f.now() + 4 * hour);
+  assert.equal(f.web.visit(visitor.data.session.id), 'view');
+  assert.equal((await enter(first)).status, 401, 'a ticket works once');
+  const end = (at: number, signature = signed('cctun-web-visits-end', 'alice', at)) =>
+    f.http('/api/visits/end', { at, signature });
+  assert.equal((await end(f.now(), signed('cctun-web-visits-end', 'bob', f.now()))).status, 403);
+  assert.equal(await inside(visitor.cookie), true);
+  const unused = visitTicket('use', f.now(), f.now() + hour);
+  const ended = f.now();
+  f.advance(1000);
+  const later = await enter(visitTicket('use', f.now(), f.now() + hour));
+  // It may arrive late: what was allowed since goes on.
+  const reply = await end(ended);
+  assert.deepEqual([reply.status, reply.data], [200, { ended: 1 }]);
+  assert.equal(await inside(visitor.cookie), false);
+  assert.equal(await inside(later.cookie), true);
+  assert.equal(await inside(own.cookie), true);
+  f.restart();
+  assert.equal((await enter(unused)).status, 401);
+  assert.equal(await inside(later.cookie), true);
+  f.advance(hour);
+  assert.equal(await inside(later.cookie), false);
+  assert.equal(await inside(own.cookie), true);
+  // Nothing in it can be changed, it is for this workspace alone, and it has an end within days.
+  for (const bad of [
+    visitTicket('view', f.now(), f.now() + hour).replace('.view.', '.use.'),
+    visitTicket('admin', f.now(), f.now() + hour),
+    visitTicket('use', f.now(), f.now() + hour, 'bob'),
+    visitTicket('use', f.now(), f.now()),
+    visitTicket('use', f.now(), f.now() + 30 * 24 * hour),
+  ])
+    assert.equal((await enter(bad)).status, 401);
+});
+
+test('a service without a console takes no visitor and no order to end visits', async (t) => {
+  const f = await fixture(t);
+  f.enable();
+  const ticket = visitTicket('use', f.now(), f.now() + 3_600_000);
+  assert.equal((await f.http('/api/login', { ticket })).status, 401);
+  const signature = signed('cctun-web-visits-end', 'alice', f.now());
+  assert.equal((await f.http('/api/visits/end', { at: f.now(), signature })).status, 403);
 });

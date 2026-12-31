@@ -50,12 +50,20 @@ export type WebLogin = z.infer<typeof webLoginSchema>;
 export const webAuthSchema = z
   .object({ type: z.literal('web.auth'), protocolVersion: z.number().int().positive() })
   .strict();
+// What somebody may do whom the user lets into a managed workspace for a while: look, or work in it as well.
+export const webVisitSchema = z.enum(['view', 'use']);
+export type WebVisit = z.infer<typeof webVisitSchema>;
+// The console tells a workspace that every visit it allowed up to `at` is over.
+export const webVisitsEndSchema = z
+  .object({ at: z.number().int().nonnegative(), signature: z.string().regex(/^[a-f0-9]{64}$/) })
+  .strict();
 export const webSessionSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   createdAt: z.iso.datetime(),
   lastActiveAt: z.iso.datetime(),
   expiresAt: z.iso.datetime(),
+  visit: webVisitSchema.optional(),
 });
 export type WebSession = z.infer<typeof webSessionSchema>;
 export const webStoredSettingsSchema = z

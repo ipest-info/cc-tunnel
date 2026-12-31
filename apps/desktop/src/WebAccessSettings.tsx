@@ -306,6 +306,7 @@ export default function WebAccessSettings({
                             <strong>
                               {name || t('common:device.browser')}
                               {session.id === own ? t('settings:web.current') : ''}
+                              {session.visit ? t('settings:web.visitor') : ''}
                             </strong>
                             <small>
                               {t('settings:web.lastActive', {

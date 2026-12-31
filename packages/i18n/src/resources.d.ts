@@ -1278,6 +1278,8 @@ export type Resources = {
       useAccount: '改用账号登录';
       signIn: '登录';
       workbench: '连接服务端工作台';
+      visitView: '你是临时访问，只能查看，不能发消息。{{time}} 自动结束。';
+      visitUse: '你是临时访问，可以查看和操作。{{time}} 自动结束。';
     };
     browserRequestFailed: '请求失败，请重试。';
     browserTimeout: '连接超时，请重试。';
@@ -3900,6 +3902,7 @@ export type Resources = {
     request: {
       conflict: '请求 ID 已被其他内容使用。';
       browserUnsupported: '浏览器不支持这项操作，请使用桌面客户端。';
+      visitorUnsupported: '临时访问不能进行这项操作，请让工作空间的主人来做。';
     };
     connection: {
       unauthorized: '服务凭据不正确。\n请核对安装时给出的服务凭据，注意不要带上首尾空格；在服务器上更换过凭据后要用新的。连续失败多次会被暂时拒绝。';
@@ -5503,6 +5506,7 @@ export type Resources = {
       current: '（当前浏览器）';
       lastActive: '最近活动 {{time}}';
       revokeOf: '退出 {{name}}';
+      visitor: '（服务商临时访问）';
       forwardedBy: '最近一次带客户端 IP 的请求来自 {{address}}，它不在上面的列表中。确认这是你的反向代理后再填写，不认识的地址不要加入。';
     };
     plugins: {
@@ -6668,6 +6672,8 @@ export type Messages = {
   'connection:web.useAccount': Record<string, never>;
   'connection:web.signIn': Record<string, never>;
   'connection:web.workbench': Record<string, never>;
+  'connection:web.visitView': { time: Value };
+  'connection:web.visitUse': { time: Value };
   'connection:browserRequestFailed': Record<string, never>;
   'connection:browserTimeout': Record<string, never>;
   'connection:update.titles': { titles: ListValue };
@@ -8377,6 +8383,7 @@ export type Messages = {
   'service:failed': Record<string, never>;
   'service:request.conflict': Record<string, never>;
   'service:request.browserUnsupported': Record<string, never>;
+  'service:request.visitorUnsupported': Record<string, never>;
   'service:connection.unauthorized': Record<string, never>;
   'service:connection.versionMismatch': { version: Value };
   'service:connection.tunnelFailed': Record<string, never>;
@@ -9576,6 +9583,7 @@ export type Messages = {
   'settings:web.current': Record<string, never>;
   'settings:web.lastActive': { time: Value };
   'settings:web.revokeOf': { name: Value };
+  'settings:web.visitor': Record<string, never>;
   'settings:web.forwardedBy': { address: Value };
   'settings:plugins.intro': Record<string, never>;
   'settings:plugins.empty': Record<string, never>;

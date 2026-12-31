@@ -13,6 +13,7 @@ import {
   webCommandSchema,
   webLoginSchema,
   webStoredSettingsSchema,
+  webVisitsEndSchema,
 } from '@cc-tunnel/protocol';
 import type {
   ServerMessage,
@@ -22,6 +23,7 @@ import type {
   WebProof,
   WebSession,
   WebSettingsState,
+  WebVisit,
 } from '@cc-tunnel/protocol';
 import { phrase, type Words } from '@cc-tunnel/i18n';
 import { DomainError, said } from './errors.ts';
@@ -49,6 +51,9 @@ type StoredSession = {
   created: number;
   active: number;
   expires: number;
+  // Of somebody the user let in for a while, through the console: what they may do, and when the console said so.
+  visit: WebVisit | null;
+  issued: number;
 };
 type StoredSettings = {
   settings: string;
@@ -57,7 +62,9 @@ type StoredSettings = {
   totp_last: number;
   pending_secret: string | null;
   pending_expires: number | null;
+  visits_ended: number;
 };
+type Ticket = { nonce: string; expires: number; visit?: WebVisit; until?: number; issued?: number };
 export type WebReply = Extract<
   ServerMessage,
   { type: 'web.settings.state' | 'web.totp.setup' | 'web.certificate.state' }
@@ -149,6 +156,14 @@ export class WebAccess {
         name TEXT NOT NULL, created INTEGER NOT NULL, active INTEGER NOT NULL, expires INTEGER NOT NULL
       );
     `);
+    const known = options.database.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?');
+    for (const [table, column, type] of [
+      ['web_sessions', 'visit', 'TEXT'],
+      ['web_sessions', 'issued', 'INTEGER NOT NULL DEFAULT 0'],
+      ['web_settings', 'visits_ended', 'INTEGER NOT NULL DEFAULT 0'],
+    ])
+      if (!known.get(table, column))
+        options.database.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     options.database
       .prepare('INSERT OR IGNORE INTO web_settings (id, settings, device_id) VALUES (1, ?, ?)')
       .run(JSON.stringify(defaults), randomUUID());
@@ -207,7 +222,12 @@ export class WebAccess {
       createdAt: new Date(row.created).toISOString(),
       lastActiveAt: new Date(row.active).toISOString(),
       expiresAt: new Date(row.expires).toISOString(),
+      ...(row.visit ? { visit: row.visit } : {}),
     };
+  }
+  // What a visitor may do; nothing for the user's own browser.
+  visit(id: string) {
+    return this.getSession(id)?.visit ?? undefined;
   }
   private getSession(id: string) {
     return this.options.database.prepare('SELECT * FROM web_sessions WHERE id = ?').get(id) as
@@ -423,19 +443,71 @@ export class WebAccess {
       ? { console: { url, workspace } }
       : {};
   }
+  private signed(signature: string, ...parts: (string | number)[]) {
+    const wanted = createHmac('sha256', this.tokenHash).update(parts.join('\n')).digest();
+    return timingSafeEqual(wanted, Buffer.from(signature, 'hex'));
+  }
+  // A ticket for somebody whom the user lets in for a while. It is good until the console says that the visit is over.
+  private visitTicket(text: string): Ticket | undefined {
+    const [, expires, nonce, until, visit, issued, signature] =
+      /^(\d{1,16})\.([a-f0-9]{32})\.(\d{1,16})\.(view|use)\.(\d{1,16})\.([a-f0-9]{64})$/.exec(
+        text,
+      ) ?? [];
+    if (!signature) return;
+    const { workspaceId } = this.options;
+    if (
+      !this.signed(signature, 'cctun-web-visit', workspaceId!, expires, nonce, until, visit, issued)
+    )
+      return;
+    const left = Number(until) - this.now();
+    if (left <= 0 || left > 8 * DAY || Number(issued) <= this.record().visits_ended) return;
+    return {
+      nonce,
+      expires: Number(expires),
+      visit: visit as WebVisit,
+      until: Number(until),
+      issued: Number(issued),
+    };
+  }
   // A ticket of the console, signed with the service token.
-  private ticket(text: string) {
+  private ticket(text: string): Ticket | undefined {
+    if (!this.options.managedWeb || !this.options.workspaceId) return;
+    const ticket = this.visitTicket(text) ?? this.ownTicket(text);
+    if (!ticket) return;
+    const left = ticket.expires - this.now();
+    // The clocks of the two servers may differ a little.
+    return left > 0 && left <= 10 * 60_000 && !this.tickets.has(ticket.nonce) ? ticket : undefined;
+  }
+  private ownTicket(text: string): Ticket | undefined {
     const [, expires, nonce, signature] =
       /^(\d{1,16})\.([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(text) ?? [];
-    if (!this.options.managedWeb || !this.options.workspaceId || !signature) return;
-    const left = Number(expires) - this.now();
-    // The clocks of the two servers may differ a little.
-    if (left <= 0 || left > 10 * 60_000 || this.tickets.has(nonce)) return;
-    const wanted = createHmac('sha256', this.tokenHash)
-      .update(`cctun-web-ticket\n${this.options.workspaceId}\n${expires}\n${nonce}`)
-      .digest();
-    if (timingSafeEqual(wanted, Buffer.from(signature, 'hex')))
+    if (
+      signature &&
+      this.signed(signature, 'cctun-web-ticket', this.options.workspaceId!, expires, nonce)
+    )
       return { nonce, expires: Number(expires) };
+  }
+  // The console ends every visit that it allowed up to `at`, by its own clock. A visit allowed later goes on, however
+  // late this arrives.
+  private async endVisits(request: IncomingMessage, response: ServerResponse) {
+    const { managedWeb, workspaceId } = this.options;
+    const body = webVisitsEndSchema.safeParse(await this.body(request).catch(() => undefined));
+    if (
+      !managedWeb ||
+      !workspaceId ||
+      !body.success ||
+      !this.signed(body.data.signature, 'cctun-web-visits-end', workspaceId, body.data.at)
+    )
+      return this.empty(response, 403);
+    const { at } = body.data;
+    this.options.database
+      .prepare('UPDATE web_settings SET visits_ended = MAX(visits_ended, ?) WHERE id = 1')
+      .run(at);
+    const rows = this.options.database
+      .prepare('SELECT id FROM web_sessions WHERE visit IS NOT NULL AND issued <= ?')
+      .all(at) as { id: string }[];
+    for (const { id } of rows) this.revoke(id);
+    return this.json(response, 200, { ended: rows.length });
   }
   // The service token or a ticket, and the authenticator code once two-step verification is on.
   private proof(proof: WebLogin | undefined, address: string) {
@@ -462,6 +534,7 @@ export class WebAccess {
       this.tickets.set(ticket.nonce, ticket.expires);
     }
     this.throttle.succeed(address);
+    return ticket;
   }
   // A browser proves itself again for a security setting; an authenticated desktop already holds the token.
   private reauthenticate(proof: WebProof | undefined, context: WebContext) {
@@ -667,6 +740,8 @@ export class WebAccess {
       return this.json(response, 200, { authenticated: false });
     }
     if (route === '/api/login' && request.method === 'POST') return this.login(request, response);
+    if (route === '/api/visits/end' && request.method === 'POST')
+      return this.endVisits(request, response);
     return this.empty(response, 404);
   }
   private async login(request: IncomingMessage, response: ServerResponse) {
@@ -679,7 +754,7 @@ export class WebAccess {
     try {
       const body = webLoginSchema.safeParse(await this.body(request));
       if (!body.success) fail('web_bad_request', phrase('service:web.badLogin'));
-      this.proof(body.data, address);
+      const ticket = this.proof(body.data, address);
       this.sweep();
       // Signing in again replaces this browser's login instead of adding one.
       const previous = this.cookieSession(request);
@@ -697,13 +772,25 @@ export class WebAccess {
         token_hash: this.tokenHash,
         created: now,
         active: now,
-        expires: now + 30 * DAY,
+        expires: ticket?.until ?? now + 30 * DAY,
+        visit: ticket?.visit ?? null,
+        issued: ticket?.issued ?? 0,
       };
       this.options.database
         .prepare(
-          'INSERT INTO web_sessions (id, secret_hash, token_hash, name, created, active, expires) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO web_sessions (id, secret_hash, token_hash, name, created, active, expires, visit, issued) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
-        .run(row.id, row.secret_hash, row.token_hash, row.name, now, now, row.expires);
+        .run(
+          row.id,
+          row.secret_hash,
+          row.token_hash,
+          row.name,
+          now,
+          now,
+          row.expires,
+          row.visit,
+          row.issued,
+        );
       if (previous) this.revoke(previous.id);
       response.setHeader('Set-Cookie', this.cookie(secret, row.expires));
       return this.json(response, 200, this.loginState(request, row));

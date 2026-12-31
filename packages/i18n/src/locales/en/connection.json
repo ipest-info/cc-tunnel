@@ -184,7 +184,9 @@
     "useToken": "Use the service token instead",
     "useAccount": "Sign in with your account instead",
     "signIn": "Sign in",
-    "workbench": "Connect to the server workbench"
+    "workbench": "Connect to the server workbench",
+    "visitView": "You are visiting: you can look, but not send messages. This ends at {{time}}.",
+    "visitUse": "You are visiting: you can look and work here. This ends at {{time}}."
   },
   "browserRequestFailed": "The request failed. Try again.",
   "browserTimeout": "The connection timed out. Try again.",

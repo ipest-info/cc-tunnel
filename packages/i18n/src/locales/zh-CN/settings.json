@@ -693,6 +693,7 @@
     "current": "（当前浏览器）",
     "lastActive": "最近活动 {{time}}",
     "revokeOf": "退出 {{name}}",
+    "visitor": "（服务商临时访问）",
     "forwardedBy": "最近一次带客户端 IP 的请求来自 {{address}}，它不在上面的列表中。确认这是你的反向代理后再填写，不认识的地址不要加入。"
   },
   "plugins": {

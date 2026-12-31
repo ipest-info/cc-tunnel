@@ -616,7 +616,7 @@ test('a session on another computer is listed apart, read, and taken over with a
   await settled(other);
   // The computer it was taken from still has it open, and now as one of another's.
   await expect(page.locator('.elsewhere-bar')).toContainText('接管目录');
-  await expect(page.getByText('第二台电脑上的话')).toBeVisible();
+  await expect(page.getByText('第二台电脑上的话', { exact: true })).toBeVisible();
   // This computer has projects, so the session comes back into one of them without a folder being asked for.
   await page.locator('.elsewhere-bar').getByRole('button', { name: '在本机继续…' }).click();
   const menu = page.getByRole('menu', { name: '会话所在的项目' });

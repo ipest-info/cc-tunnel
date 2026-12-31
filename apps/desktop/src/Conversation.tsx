@@ -1334,6 +1334,9 @@ export default function Conversation({
   // Earlier history is inserted above; the anchor keeps the lines being read where they were.
   const prependAnchor = useRef<{ sessionId: string; height: number; top: number } | null>(null);
   const lastTop = useRef(0);
+  // The steps that were opened last. They stay where they were pressed while the heights around them are still being
+  // found out, until the reader moves on.
+  const held = useRef<{ steps: HTMLElement; top: number } | null>(null);
   // What the view moved by itself is not the reader's: the next scroll event compares with where it was put.
   const toEnd = () => {
     if (!scroll.current) return;
@@ -1346,6 +1349,7 @@ export default function Conversation({
     setAway(true);
   };
   const rejoin = () => {
+    held.current = null;
     follow.current = true;
     setAway(false);
   };
@@ -1440,7 +1444,14 @@ export default function Conversation({
   useEffect(() => {
     if (!scroll.current || !transcriptRoot.current) return;
     const observer = new ResizeObserver(() => {
-      if (follow.current && !findOpen && !covered && !prependAnchor.current) toEnd();
+      if (findOpen || covered || prependAnchor.current) return;
+      if (follow.current) return toEnd();
+      const box = scroll.current;
+      if (!box || !held.current?.steps.isConnected) return;
+      const moved = held.current.steps.getBoundingClientRect().top - held.current.top;
+      if (Math.abs(moved) < 1) return;
+      box.scrollTop += moved;
+      lastTop.current = box.scrollTop;
     });
     observer.observe(scroll.current);
     observer.observe(transcriptRoot.current);
@@ -1630,6 +1641,9 @@ export default function Conversation({
                 ? { x: touch.clientX, y: touch.clientY }
                 : null;
           }}
+          onTouchMove={() => {
+            held.current = null;
+          }}
           onTouchEnd={(event) => {
             const start = pullStart.current;
             pullStart.current = null;
@@ -1645,15 +1659,19 @@ export default function Conversation({
             touched.current = event.pointerType === 'touch';
             // Steps opened or closed are being read where they are: stop following without mounting
             // the to-end button mid-tap, where it can intercept the upcoming click.
-            if ((event.target as HTMLElement).closest('summary')) follow.current = false;
+            const steps = (event.target as HTMLElement).closest('summary');
+            held.current = steps && { steps, top: steps.getBoundingClientRect().top };
+            if (steps) follow.current = false;
           }}
           onKeyDown={(event) => {
             if ((event.target as HTMLElement).closest('input, textarea, [contenteditable="true"]'))
               return;
+            held.current = null;
             if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) leave();
             else if (event.key === 'End') rejoin();
           }}
           onWheel={(event) => {
+            held.current = null;
             // Left at once, before the scroll it starts arrives: output in between would pull the view back.
             if (
               event.deltaY < 0 &&
